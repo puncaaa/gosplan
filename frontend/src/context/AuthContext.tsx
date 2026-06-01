@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 
 export type UserRole = 'INITIATOR' | 'APPROVER' | 'ADMIN';
 
@@ -36,7 +36,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const login = async (email: string, password: string) => {
     try {
-      const response = await axios.post('http://localhost:8000/api/v1/auth/login/', {
+      const response = await api.post('auth/login/', {
         email,
         password,
       });

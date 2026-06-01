@@ -4,7 +4,8 @@ from .views import (
     FactReceiverView, BudgetItemCreateView, BudgetCellUpdateAPIView,
     BudgetExecutionStatsAPIView, BudgetFactListCreateAPIView,
     BudgetFactDetailAPIView, BudgetFactDownloadAPIView,
-    BudgetExportAPIView, BudgetRedistributionAPIView
+    BudgetExportAPIView, BudgetRedistributionAPIView,
+    BudgetFactImportAPIView
 )
 
 urlpatterns = [
@@ -18,6 +19,7 @@ urlpatterns = [
     path('facts/', BudgetFactListCreateAPIView.as_view(), name='budget_fact_list_create'),
     path('facts/<int:pk>/', BudgetFactDetailAPIView.as_view(), name='budget_fact_detail'),
     path('facts/<int:pk>/download/', BudgetFactDownloadAPIView.as_view(), name='budget_fact_download'),
+    path('facts/import/', BudgetFactImportAPIView.as_view(), name='budget_fact_import'),
     path('export/', BudgetExportAPIView.as_view(), name='budget_export'),
     path('redistribute/', BudgetRedistributionAPIView.as_view(), name='budget_redistribute'),
 ]

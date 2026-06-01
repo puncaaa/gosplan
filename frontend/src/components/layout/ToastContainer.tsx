@@ -56,9 +56,29 @@ export const ToastContainer: React.FC = () => {
     // Initial check
     checkNotifications();
 
-    // Check every 5 seconds
+    // Check every 5 seconds (fallback)
     const interval = setInterval(checkNotifications, 5000);
-    return () => clearInterval(interval);
+
+    // WebSocket Notification Listener
+    const handleWsNotification = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      const data = customEvent.detail;
+      const newToast: Toast = {
+        id: Date.now(), // generate a temporary ID
+        action: 'Системное уведомление (Real-time)',
+        details: data.message,
+        time: new Date().toISOString()
+      };
+      setToasts(prev => [...prev, newToast]);
+      window.dispatchEvent(new Event('notifications-updated'));
+    };
+
+    window.addEventListener('ws-notification', handleWsNotification);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('ws-notification', handleWsNotification);
+    };
   }, []);
 
   const removeToast = (id: number) => {

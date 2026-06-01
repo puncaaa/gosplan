@@ -21,10 +21,7 @@ export interface ProjectData {
   currency: string;
   related_programs: string;
   vendor: string;
-  initiation_year?: string;
-  project_type?: string;
-  scale?: string;
-  priority?: string;
+  term_classification?: string;
   distribution_mode?: 'monthly' | 'specific_dates';
   approvalOrder?: 'Последовательно' | 'Параллельно';
   approvalDeadline?: string;

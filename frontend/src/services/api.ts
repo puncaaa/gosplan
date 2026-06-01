@@ -1,9 +1,10 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000/api/v1';
+const API_URL = `${window.location.protocol}//${window.location.host}/api/v1/`;
+const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/`;
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
+  baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -40,8 +41,8 @@ export const projectService = {
   update: (id: string, data: any) => api.patch(`core/projects/${id}/update/`, data),
   delete: (id: string) => api.delete(`core/projects/${id}/`),
   returnRevision: (id: string) => api.post(`core/projects/${id}/return_revision/`),
-  startApproval: (id: string) => api.post(`core/projects/${id}/start_approval/`),
-  approveStep: (id: string | number, comments: string) => api.post(`core/projects/${id}/approve_step/`, { comments }),
+  startApproval: (id: string, signature_hash?: string) => api.post(`core/projects/${id}/start_approval/`, { signature_hash }),
+  approveStep: (id: string | number, comments: string, signature_hash?: string) => api.post(`core/projects/${id}/approve_step/`, { comments, signature_hash }),
   getActivityLog: () => api.get('core/api/activity_log/'),
   myApprovals: () => api.get('core/api/my_approvals/'),
   addComment: (id: string, text: string) => api.post(`core/project/${id}/comment/`, { text }),

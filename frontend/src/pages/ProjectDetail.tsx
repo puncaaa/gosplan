@@ -11,9 +11,12 @@ import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { useParams, useNavigate } from 'react-router-dom';
 import { projectService, userService } from '../services/api';
-import { Loader2, ArrowLeft, Star, Plus, Trash2, Edit, Save, Settings } from 'lucide-react';
+import api from '../services/api';
+import { Loader2, ArrowLeft, Star, Plus, Trash2, Edit, Save, Settings, X, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ConfirmationModal } from '../components/common/ConfirmationModal';
+import { ESignatureModal } from '../components/common/ESignatureModal';
+import ProjectDiffViewer from '../components/common/ProjectDiffViewer';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -70,6 +73,16 @@ const ProjectDetail: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [commentText, setCommentText] = useState('');
+
+  // Versions State
+  const [selectedVersions, setSelectedVersions] = useState<any[]>([]);
+
+  // Audit State
+  const [auditFilter, setAuditFilter] = useState('ALL');
+
+  const [showSignModal, setShowSignModal] = useState(false);
+  const [signAction, setSignAction] = useState<((hash: string) => void) | null>(null);
+  const [signDocTitle, setSignDocTitle] = useState('');
 
   // Editing Passport States
   const [isDeleting, setIsDeleting] = useState(false);
@@ -216,14 +229,19 @@ const ProjectDetail: React.FC = () => {
   const handleApprove = async () => {
     const comments = prompt('Введите комментарий к согласованию:', 'Согласовано');
     if (comments === null) return;
-    try {
-      await projectService.approveStep(project.id, comments);
-      alert('Проект успешно согласован на данном этапе!');
-      window.location.reload();
-    } catch (error: any) {
-      console.error(error);
-      alert(error.response?.data?.detail || 'Ошибка при согласовании');
-    }
+    
+    setSignDocTitle(`Согласование: ${project.unique_code} - ${project.title}`);
+    setSignAction(() => async (hash: string) => {
+      try {
+        await projectService.approveStep(project.id, comments, hash);
+        alert('Проект успешно согласован на данном этапе!');
+        window.location.reload();
+      } catch (error: any) {
+        console.error(error);
+        alert(error.response?.data?.detail || 'Ошибка при согласовании');
+      }
+    });
+    setShowSignModal(true);
   };
 
   const handleResubmit = async () => {
@@ -237,14 +255,19 @@ const ProjectDetail: React.FC = () => {
       title: 'Отправка на согласование',
       message: 'Вы уверены, что хотите отправить этот проект на согласование? Он будет заблокирован для редактирования на время рассмотрения.',
       variant: 'primary',
-      action: async () => {
-        try {
-          await projectService.startApproval(project.id);
-          window.location.reload();
-        } catch (error: any) {
-          console.error(error);
-          alert(error.response?.data?.detail || 'Ошибка при отправке на согласование');
-        }
+      action: () => {
+        setModalConfig(prev => ({ ...prev, isOpen: false }));
+        setSignDocTitle(`Проект: ${project.unique_code} - ${project.title}`);
+        setSignAction(() => async (hash: string) => {
+          try {
+            await projectService.startApproval(project.id, hash);
+            window.location.reload();
+          } catch (error: any) {
+            console.error(error);
+            alert(error.response?.data?.detail || 'Ошибка при отправке на согласование');
+          }
+        });
+        setShowSignModal(true);
       }
     });
   };
@@ -279,7 +302,7 @@ const ProjectDetail: React.FC = () => {
     }
   };
 
-  React.useEffect(() => {
+  const fetchProjectData = () => {
     if (id) {
       setLoading(true);
       projectService.get(id)
@@ -294,7 +317,74 @@ const ProjectDetail: React.FC = () => {
           setLoading(false);
         });
     }
+  };
+
+  React.useEffect(() => {
+    fetchProjectData();
   }, [id]);
+
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importResult, setImportResult] = useState<{status: string, message: string, errors: string[]} | null>(null);
+
+  // Excel Validator State
+  const [xlsxValidating, setXlsxValidating] = useState(false);
+  const [xlsxErrors, setXlsxErrors] = useState<{row: number, error: string}[]>([]);
+  const [xlsxValidRows, setXlsxValidRows] = useState<any[]>([]);
+  const [xlsxValid, setXlsxValid] = useState<boolean | null>(null);
+
+  const handleXlsxValidate = async (file: File) => {
+    setXlsxValidating(true);
+    setXlsxErrors([]);
+    setXlsxValidRows([]);
+    setXlsxValid(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await api.post('/projects/api/excel/validate/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' }
+      });
+      const data = res.data;
+      setXlsxValid(data.valid);
+      setXlsxErrors(data.errors || []);
+      setXlsxValidRows(data.valid_rows || []);
+    } catch (err: any) {
+      setXlsxValid(false);
+      setXlsxErrors([{ row: 0, error: err?.response?.data?.detail || err.message || 'Ошибка при валидации файла' }]);
+      setXlsxValidRows([]);
+    } finally {
+      setXlsxValidating(false);
+    }
+  };
+
+  const handleImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importFile || !project) return;
+    setImporting(true);
+    setImportResult(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', importFile);
+      formData.append('project_id', project.id.toString());
+      const res = await fetch('http://localhost:8000/api/budget/facts/import/', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        },
+        body: formData
+      });
+      const data = await res.json();
+      setImportResult(data);
+      if (res.ok) {
+        fetchProjectData();
+      }
+    } catch (err: any) {
+      setImportResult({ status: 'error', message: err.message, errors: [] });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -323,6 +413,7 @@ const ProjectDetail: React.FC = () => {
     { id: 'payments', name: 'Условия оплаты' },
     { id: 'docs', name: 'Документы' },
     { id: 'audit', name: 'Глубокий аудит' },
+    { id: 'versions', name: 'Версии' },
   ];
 
   return (
@@ -334,6 +425,15 @@ const ProjectDetail: React.FC = () => {
         variant={modalConfig.variant}
         onConfirm={modalConfig.action}
         onCancel={() => setModalConfig({ ...modalConfig, isOpen: false })}
+      />
+      <ESignatureModal
+        isOpen={showSignModal}
+        onClose={() => setShowSignModal(false)}
+        documentTitle={signDocTitle}
+        onSign={(hash) => {
+          setShowSignModal(false);
+          if (signAction) signAction(hash);
+        }}
       />
       {/* Header */}
       <div className="flex items-center justify-between">
@@ -370,6 +470,12 @@ const ProjectDetail: React.FC = () => {
               )}>
                 {getStatusLabel(project.status)}
               </span>
+              {project.is_signed && (
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-600 border border-emerald-200">
+                  <ShieldCheck className="w-3 h-3" />
+                  Подписано ЭЦП
+                </span>
+              )}
             </div>
             <p className="text-sm text-slate-500 mt-1">Проект {project.unique_code} в статусе «{getStatusLabel(project.status)}».</p>
           </div>
@@ -425,6 +531,7 @@ const ProjectDetail: React.FC = () => {
               <button onClick={handleReturnRevision} className="btn-secondary px-6 py-2 text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50 transition-all"><Undo2 className="w-3 h-3 mr-2 inline" /> Вернуть на доработку</button>
             )
           )}
+          <button onClick={() => window.open(`http://localhost:8000/api/v1/core/projects/${project.id}/print-html/`, '_blank')} className="btn-secondary px-6 py-2 text-xs font-bold text-slate-600 border-slate-200 hover:bg-slate-50 transition-all"><FileText className="w-3 h-3 mr-2 inline" /> Паспорт в PDF</button>
           <button onClick={() => setShowHistoryModal(true)} className="btn-secondary px-6 py-2 text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50 transition-all"><Clock className="w-3 h-3 mr-2 inline" /> История согласования</button>
         </div>
       </div>
@@ -569,7 +676,12 @@ const ProjectDetail: React.FC = () => {
 
           {activeTab === 'budget' && (
             <div className="card p-8">
-              <h3 className="font-black text-lg text-enterprise-navy uppercase border-l-4 border-purple-500 pl-4 tracking-tight mb-6">Бюджет проекта</h3>
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-black text-lg text-enterprise-navy uppercase border-l-4 border-purple-500 pl-4 tracking-tight">Бюджет проекта</h3>
+                <button onClick={() => { setShowImportModal(true); setImportResult(null); setImportFile(null); }} className="btn-primary text-xs px-4 py-2 flex items-center gap-2 bg-purple-600 hover:bg-purple-700 border-purple-600">
+                  <Upload className="w-4 h-4" /> Загрузить План-Факт
+                </button>
+              </div>
               {project.budget_items && project.budget_items.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -709,45 +821,189 @@ const ProjectDetail: React.FC = () => {
             </div>
           )}
 
-          {activeTab === 'audit' && (
+          {activeTab === 'audit' && (() => {
+            const tables = Array.from(new Set(audits.map((a: any) => a.table_name)));
+            const filteredAudits = auditFilter === 'ALL' ? audits : audits.filter((a: any) => a.table_name === auditFilter);
+            
+            const groupedByDate = filteredAudits.reduce((acc: any, audit: any) => {
+              const date = new Date(audit.timestamp).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+              if (!acc[date]) acc[date] = [];
+              acc[date].push(audit);
+              return acc;
+            }, {});
+
+            const exportAuditCSV = () => {
+              const headers = ['Дата/Время', 'Пользователь', 'Таблица', 'ID записи', 'Поле', 'Старое значение', 'Новое значение'];
+              const rows = filteredAudits.map((a: any) => [
+                new Date(a.timestamp).toLocaleString('ru-RU'),
+                a.user,
+                a.table_name,
+                a.row_id,
+                a.column_name,
+                a.old_value || '',
+                a.new_value || ''
+              ]);
+              const csvContent = [headers.join(','), ...rows.map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))].join('\n');
+              const blob = new Blob([`\uFEFF${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.setAttribute('href', url);
+              link.setAttribute('download', `audit_project_${project.unique_code}.csv`);
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+            };
+
+            return (
+              <div className="card p-6 shadow-sm border border-slate-100 animate-in fade-in duration-300">
+                <div className="flex items-center justify-between mb-6">
+                  <h3 className="font-black text-lg text-enterprise-text-primary flex items-center gap-3">
+                    <Database className="w-5 h-5 text-blue-600" />
+                    Журнал аудита изменений
+                  </h3>
+                  <div className="flex gap-3">
+                    <select 
+                      value={auditFilter}
+                      onChange={(e) => setAuditFilter(e.target.value)}
+                      className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 outline-none font-bold text-slate-600"
+                    >
+                      <option value="ALL">Все изменения</option>
+                      {tables.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                    <button onClick={exportAuditCSV} className="btn-secondary px-4 py-1.5 text-xs font-bold flex items-center gap-2">
+                      <Download className="w-3.5 h-3.5" /> Экспорт CSV
+                    </button>
+                  </div>
+                </div>
+                
+                <div className="space-y-8">
+                  {Object.keys(groupedByDate).length === 0 ? (
+                    <div className="p-12 text-center border-2 border-dashed border-slate-100 rounded-2xl">
+                      <p className="text-slate-400 font-medium">Нет записей об изменениях</p>
+                    </div>
+                  ) : (
+                    Object.entries(groupedByDate).map(([date, items]: [string, any]) => (
+                      <div key={date} className="relative">
+                        <div className="sticky top-0 bg-white/90 backdrop-blur-md z-10 py-2 mb-4">
+                          <span className="bg-slate-100 text-slate-500 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full">
+                            {date}
+                          </span>
+                        </div>
+                        <div className="space-y-4 pl-4 border-l-2 border-slate-100 ml-4">
+                          {items.map((a: any) => {
+                            const isFinancial = ['amount', 'budget', 'price'].some(kw => a.column_name.toLowerCase().includes(kw));
+                            const isStatus = a.column_name.toLowerCase().includes('status');
+                            const badgeColor = isFinancial ? 'bg-amber-100 text-amber-700 border-amber-200' 
+                                             : isStatus ? 'bg-blue-100 text-blue-700 border-blue-200' 
+                                             : 'bg-slate-100 text-slate-600 border-slate-200';
+                            
+                            return (
+                              <div key={a.id} className="relative pl-6">
+                                <div className="absolute left-[-21px] top-1.5 w-3 h-3 rounded-full bg-white border-2 border-slate-300"></div>
+                                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+                                  <div className="flex items-center justify-between mb-3">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-bold">
+                                        {a.user.substring(0, 2).toUpperCase()}
+                                      </div>
+                                      <span className="text-xs font-bold text-slate-700">{a.user}</span>
+                                      <span className="text-[10px] text-slate-400">• {new Date(a.timestamp).toLocaleTimeString('ru-RU', {hour: '2-digit', minute:'2-digit'})}</span>
+                                    </div>
+                                    <div className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border ${badgeColor}`}>
+                                      {a.table_name}.{a.column_name}
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-3 bg-slate-50 rounded-lg p-3 border border-slate-100 text-xs">
+                                    <div className="flex-1 bg-white p-2 rounded border border-rose-100 text-rose-700 line-through truncate opacity-70">
+                                      {a.old_value || <span className="opacity-50 italic">Пусто</span>}
+                                    </div>
+                                    <ArrowRight className="w-4 h-4 text-slate-300 shrink-0" />
+                                    <div className="flex-1 bg-white p-2 rounded border border-emerald-100 text-emerald-700 truncate font-medium">
+                                      {a.new_value || <span className="opacity-50 italic">Пусто</span>}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          {activeTab === 'versions' && (
             <div className="card p-6 shadow-sm border border-slate-100 animate-in fade-in duration-300">
               <h3 className="font-black text-lg text-enterprise-text-primary mb-6 flex items-center gap-3">
-                <Database className="w-5 h-5 text-blue-600" />
-                Журнал аудита изменений
+                <Database className="w-5 h-5 text-indigo-600" />
+                Версии проекта
               </h3>
               
-              <div className="overflow-hidden rounded-2xl border border-slate-100">
-                <table className="enterprise-table text-xs">
-                  <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
-                    <tr>
-                      <th className="text-left py-4 pl-6">Дата и время</th>
-                      <th className="text-left">Пользователь</th>
-                      <th className="text-left">Таблица / Строка</th>
-                      <th className="text-left">Поле</th>
-                      <th className="text-left">Было</th>
-                      <th className="text-left pr-6">Стало</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {audits.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">Нет записей об изменениях</td>
-                      </tr>
-                    ) : (
-                      audits.map((a: any) => (
-                        <tr key={a.id} className="border-b border-slate-50 hover:bg-slate-50 transition-colors">
-                          <td className="py-3 pl-6 font-medium text-slate-600">{new Date(a.timestamp).toLocaleString('ru-RU')}</td>
-                          <td className="font-bold text-enterprise-navy">{a.user}</td>
-                          <td className="text-slate-500">{a.table_name} (ID: {a.row_id})</td>
-                          <td className="font-mono text-[10px] text-blue-600 bg-blue-50 px-2 py-1 rounded inline-block mt-2">{a.column_name}</td>
-                          <td className="text-rose-500 line-through">{a.old_value}</td>
-                          <td className="text-emerald-600 font-bold pr-6">{a.new_value}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              {selectedVersions.length === 2 ? (
+                <div>
+                  <button 
+                    onClick={() => setSelectedVersions([])}
+                    className="mb-6 btn-secondary px-4 py-2 text-xs font-bold flex items-center gap-2 text-slate-500 hover:text-slate-700"
+                  >
+                    <ArrowLeft className="w-4 h-4" /> Назад к списку версий
+                  </button>
+                  <ProjectDiffViewer 
+                    versionA={selectedVersions[0].version_number < selectedVersions[1].version_number ? selectedVersions[0] : selectedVersions[1]}
+                    versionB={selectedVersions[0].version_number > selectedVersions[1].version_number ? selectedVersions[0] : selectedVersions[1]}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-xs text-slate-500 mb-4">Выберите две версии для сравнения изменений.</p>
+                  {project.versions && project.versions.length > 0 ? (
+                    <div className="grid gap-3">
+                      {project.versions.map((v: any) => {
+                        const isSelected = selectedVersions.some(sv => sv.id === v.id);
+                        return (
+                          <div 
+                            key={v.id} 
+                            onClick={() => {
+                              if (isSelected) {
+                                setSelectedVersions(selectedVersions.filter(sv => sv.id !== v.id));
+                              } else {
+                                if (selectedVersions.length < 2) {
+                                  setSelectedVersions([...selectedVersions, v]);
+                                }
+                              }
+                            }}
+                            className={cn(
+                              "border rounded-xl p-4 cursor-pointer transition-all flex items-center justify-between",
+                              isSelected ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300 bg-white"
+                            )}
+                          >
+                            <div className="flex items-center gap-4">
+                              <div className={cn(
+                                "w-6 h-6 rounded flex items-center justify-center border",
+                                isSelected ? "bg-indigo-500 border-indigo-500 text-white" : "border-slate-300 bg-slate-50"
+                              )}>
+                                {isSelected && <CheckCircle2 className="w-4 h-4" />}
+                              </div>
+                              <div>
+                                <h4 className="font-bold text-enterprise-navy">Версия {v.version_number}</h4>
+                                <p className="text-xs text-slate-500">
+                                  Создана: {new Date(v.created_at).toLocaleString('ru-RU')} • Автор: {v.created_by}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="p-12 text-center border-2 border-dashed border-slate-100 rounded-2xl">
+                      <p className="text-slate-400 font-medium">У проекта пока нет сохранённых версий.</p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -981,6 +1237,208 @@ const ProjectDetail: React.FC = () => {
                   'Сохранить маршрут'
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showImportModal && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden flex flex-col animate-in fade-in slide-in-from-bottom-4 duration-300">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-gradient-to-r from-purple-50 to-slate-50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-purple-100 rounded-xl">
+                  <Upload className="w-4 h-4 text-purple-600" />
+                </div>
+                <div>
+                  <h3 className="font-black text-enterprise-navy text-sm">Загрузка План-Факт из Excel</h3>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Валидация и импорт данных из файла</p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setShowImportModal(false);
+                  setXlsxValid(null);
+                  setXlsxErrors([]);
+                  setXlsxValidRows([]);
+                  setImportFile(null);
+                  setImportResult(null);
+                }}
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-all"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto max-h-[70vh]">
+              <form onSubmit={handleImportSubmit} className="space-y-5">
+                {/* File Input */}
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+                    Выберите файл (XLSX, XLS)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls"
+                      onChange={(e) => {
+                        const file = e.target.files ? e.target.files[0] : null;
+                        setImportFile(file);
+                        setXlsxValid(null);
+                        setXlsxErrors([]);
+                        setXlsxValidRows([]);
+                        setImportResult(null);
+                        if (file) handleXlsxValidate(file);
+                      }}
+                      className="w-full text-xs border-2 border-dashed border-slate-200 rounded-xl p-4 file:mr-4 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-600 hover:file:bg-purple-100 focus:outline-none focus:border-purple-300 transition-all cursor-pointer"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Validation Spinner */}
+                {xlsxValidating && (
+                  <div className="flex items-center gap-3 p-4 bg-blue-50 border border-blue-100 rounded-xl animate-in fade-in duration-200">
+                    <Loader2 className="w-5 h-5 text-blue-500 animate-spin shrink-0" />
+                    <div>
+                      <p className="text-xs font-bold text-blue-700">Валидация файла...</p>
+                      <p className="text-[10px] text-blue-500 mt-0.5">Проверка строк и кодов ТРУ</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Validation Errors Panel */}
+                {!xlsxValidating && xlsxValid === false && (
+                  <div className="border-2 border-rose-200 rounded-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="p-4 bg-rose-50 flex items-start gap-3">
+                      <div className="p-1.5 bg-rose-100 rounded-lg shrink-0 mt-0.5">
+                        <AlertCircle className="w-4 h-4 text-rose-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-black text-rose-700">Файл содержит ошибки</p>
+                        <p className="text-[10px] text-rose-500 mt-0.5">
+                          Найдено {xlsxErrors.length} {xlsxErrors.length === 1 ? 'ошибка' : xlsxErrors.length < 5 ? 'ошибки' : 'ошибок'}. Исправьте файл и загрузите снова.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-rose-50">
+                      {xlsxErrors.map((err, i) => (
+                        <div key={i} className="px-4 py-2.5 bg-white flex items-start gap-2 hover:bg-rose-50/30 transition-colors">
+                          <span className="text-amber-500 shrink-0 mt-px">⚠️</span>
+                          <span className="text-[11px] text-slate-600 leading-relaxed">
+                            <span className="font-bold text-rose-600">{err.row > 0 ? `Строка ${err.row}: ` : ''}</span>
+                            {err.error}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Validation Success Panel */}
+                {!xlsxValidating && xlsxValid === true && (
+                  <div className="border-2 border-emerald-200 rounded-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="p-4 bg-emerald-50 flex items-center gap-3">
+                      <div className="p-1.5 bg-emerald-100 rounded-lg shrink-0">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-black text-emerald-700">✓ Файл прошёл валидацию</p>
+                        <p className="text-[10px] text-emerald-600 mt-0.5">
+                          {xlsxValidRows.length} строк{xlsxValidRows.length === 1 ? 'а' : ''} готов{xlsxValidRows.length === 1 ? 'а' : 'ы'} к импорту
+                        </p>
+                      </div>
+                    </div>
+                    {/* Preview Table */}
+                    {xlsxValidRows.length > 0 && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead>
+                            <tr className="bg-emerald-50/80 border-y border-emerald-100">
+                              <th className="px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-emerald-700">Строка</th>
+                              <th className="px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-emerald-700">Код ТРУ</th>
+                              <th className="px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-emerald-700 text-right">Сумма</th>
+                              <th className="px-3 py-2 text-[9px] font-bold uppercase tracking-widest text-emerald-700">Дата</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-emerald-50">
+                            {xlsxValidRows.slice(0, 5).map((row: any, i: number) => (
+                              <tr key={i} className="bg-white hover:bg-emerald-50/20 transition-colors">
+                                <td className="px-3 py-2 text-[10px] font-bold text-slate-400">#{row.row}</td>
+                                <td className="px-3 py-2 text-[10px] font-mono font-bold text-emerald-700">{row.tru_code}</td>
+                                <td className="px-3 py-2 text-[10px] font-bold text-enterprise-navy text-right">{(row.amount || 0).toLocaleString()}</td>
+                                <td className="px-3 py-2 text-[10px] text-slate-500">{row.date}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {xlsxValidRows.length > 5 && (
+                          <p className="px-3 py-2 text-[9px] text-slate-400 italic border-t border-emerald-50 bg-white">
+                            + ещё {xlsxValidRows.length - 5} строк...
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Import Result (after actual submit) */}
+                {importResult && (
+                  <div className={cn(
+                    "p-4 rounded-xl text-sm border",
+                    importResult.status === 'success'
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-100"
+                      : "bg-rose-50 text-rose-700 border-rose-100"
+                  )}>
+                    <div className="flex gap-2 items-center font-bold mb-1">
+                      {importResult.status === 'success' ? <CheckCircle2 className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+                      {importResult.message}
+                    </div>
+                    {importResult.errors && importResult.errors.length > 0 && (
+                      <ul className="list-disc pl-5 text-xs mt-2 space-y-1">
+                        {importResult.errors.map((err, i) => (
+                          <li key={i}>{err}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex justify-end gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowImportModal(false);
+                      setXlsxValid(null);
+                      setXlsxErrors([]);
+                      setXlsxValidRows([]);
+                      setImportFile(null);
+                      setImportResult(null);
+                    }}
+                    className="btn-secondary px-6 py-2 text-xs font-bold"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importing || !importFile || xlsxValidating || xlsxValid !== true}
+                    className={cn(
+                      "px-6 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 transition-all",
+                      xlsxValid === true && !importing
+                        ? "bg-purple-600 hover:bg-purple-700 text-white border-purple-600 shadow-sm shadow-purple-200"
+                        : "bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed"
+                    )}
+                  >
+                    {importing ? (
+                      <><Loader2 className="w-4 h-4 animate-spin" /> Импортирование...</>
+                    ) : (
+                      <><Upload className="w-4 h-4" /> Подтвердить импорт</>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

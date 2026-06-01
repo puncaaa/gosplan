@@ -5,6 +5,7 @@ import { cn } from '../../lib/utils';
 
 import { useNavigate, useLocation } from 'react-router-dom';
 import { projectService } from '../../services/api';
+import { OmniSearch } from '../common/OmniSearch';
 
 const ROUTE_TITLES: Record<string, string> = {
   '/dashboard': 'Личный кабинет',
@@ -64,6 +65,14 @@ export const Header: React.FC = () => {
       {/* Actions */}
       <div className="flex items-center gap-8">
         <div className="flex items-center gap-4">
+           <button 
+             onClick={() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true }))} 
+             className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 border border-slate-100 rounded-lg text-slate-400 hover:text-enterprise-blue hover:border-blue-100 transition-all group"
+           >
+             <Search className="w-4 h-4" />
+             <span className="text-[10px] font-bold">Поиск...</span>
+             <kbd className="ml-2 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[9px] font-bold group-hover:border-blue-200">⌘K</kbd>
+           </button>
            <button onClick={() => alert('Служба поддержки Gosplan:\nТел: +7 (7172) 55-55-55\nEmail: support@gosplan.kz\nРежим работы: Пн-Пт, 09:00 - 18:30')} className="text-enterprise-text-secondary hover:text-enterprise-blue transition-colors">
              <HelpCircle className="w-5 h-5" />
            </button>
@@ -100,6 +109,7 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </div>
+      <OmniSearch />
     </header>
   );
 };

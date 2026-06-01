@@ -1,6 +1,10 @@
 from django.contrib import admin
-from django.urls import path, include
+from django.urls import path, include, re_path
+from django.views.generic import TemplateView
 from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
+import os
+from django.conf import settings
+from django.views.static import serve
 
 urlpatterns = [
     path('admin/', admin.site.core_urls if hasattr(admin.site, 'core_urls') else admin.site.urls),
@@ -22,6 +26,7 @@ urlpatterns = [
     # Web Authentication
     path('accounts/', include('django.contrib.auth.urls')),
     
-    # Homepage redirect
-    path('', include('apps.core.urls')),
+    # Catch-all to serve frontend
+    re_path(r'^assets/(?P<path>.*)$', serve, {'document_root': os.path.join(settings.BASE_DIR.parent, 'frontend', 'dist', 'assets')}),
+    re_path(r'^(?!api|admin|accounts|assets).*$', TemplateView.as_view(template_name='index.html')),
 ]

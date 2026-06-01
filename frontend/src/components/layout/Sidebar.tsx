@@ -31,7 +31,10 @@ const PATH_MAP: Record<string, string> = {
   'users': '/admin/users'
 };
 
-const MENU_ITEMS = [
+type MenuItem = { id: string; name: string; icon: any; path: string; perm?: string; };
+type MenuGroup = { group: string; items: MenuItem[]; };
+
+const MENU_ITEMS: MenuGroup[] = [
   { group: 'ЛИЧНЫЙ КАБИНЕТ', items: [
     { id: 'dashboard', name: 'Главная страница', icon: Home, path: '/dashboard' },
     { id: 'tasks', name: 'Мои задачи', icon: ClipboardList, path: '/tasks' },

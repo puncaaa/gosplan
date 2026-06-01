@@ -18,7 +18,7 @@ from apps.validation.service import ProjectValidationService
 from apps.workflow.models import Workflow, WorkflowTemplate, WorkflowStep, WorkflowStepAssignment
 
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework import status
 from django.contrib.auth import get_user_model
@@ -384,7 +384,7 @@ class ProjectFullCreateAPIView(APIView):
                 
                 # Clean up relations to recreate them
                 project.budget_items.all().delete()
-                project.risks.all().delete()
+                project.project_risks.all().delete()
                 project.offers.all().delete()
                 project.payment_conditions.all().delete()
                 project.kpis.all().delete()
@@ -518,8 +518,6 @@ class ProjectFullCreateAPIView(APIView):
                 ProjectDocument.objects.create(
                     project=project,
                     title=doc.get('name', 'Документ'),
-                    document_type=doc.get('document_type', 'PDF'),
-                    file_size=doc.get('file_size', 1024),
                     uploaded_by=request.user
                 )
             
@@ -1439,7 +1437,8 @@ class ProjectListAPIView(APIView):
             'status': p.status,
             'initiation_year': p.initiation_year,
             'total_budget': p.total_budget,
-            'priority': p.priority
+            'priority': p.priority,
+            'company_name': p.company.name if p.company else None
         } for p in projects]
         return Response(data)
 
@@ -1631,7 +1630,8 @@ class ProjectDetailAPIView(APIView):
             'budget_items': [],
             'project_risks': [],
             'offers': [],
-            'payment_conditions': []
+            'payment_conditions': [],
+            'versions': []
         }
 
         # Serialize Budget Items
@@ -1722,6 +1722,16 @@ class ProjectDetailAPIView(APIView):
                     'is_current': assignment.status == 'IN_PROGRESS',
                     'is_done': assignment.status == 'COMPLETED',
                 })
+
+        # Serialize Versions
+        for v in project.versions.all().order_by('-version_number'):
+            data['versions'].append({
+                'id': v.id,
+                'version_number': v.version_number,
+                'created_at': timezone.localtime(v.created_at).isoformat() if v.created_at else None,
+                'created_by': v.created_by.get_full_name() if v.created_by else 'Система',
+                'snapshot_data': v.snapshot_data
+            })
 
         return Response(data)
 
@@ -1919,6 +1929,13 @@ class ProjectStartApprovalAPIView(APIView):
         
         # Start the workflow
         project.status = 'IN_REVIEW'
+        
+        # Check for signature
+        sig_hash = request.data.get('signature_hash')
+        if sig_hash:
+            project.is_signed = True
+            project.signature_hash = sig_hash
+            
         project.save()
         
         wf.status = 'IN_PROGRESS'
@@ -2059,6 +2076,13 @@ class ProjectApproveStepAPIView(APIView):
             comments=comments
         )
         
+        # Check for signature
+        sig_hash = request.data.get('signature_hash')
+        if sig_hash:
+            project.is_signed = True
+            project.signature_hash = sig_hash
+            project.save()
+
         # Transition logic
         if wf.is_parallel:
             # Check if all assignments are completed
@@ -2168,3 +2192,249 @@ class TRUClusterAPIView(APIView):
         
         clusters = cluster_tru_items(items, threshold=threshold)
         return Response({'clusters': clusters})
+
+class OmniSearchAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        query = request.GET.get('q', '').strip()
+        if not query or len(query) < 2:
+            return Response({'results': []})
+            
+        results = []
+        
+        # 1. Поиск по проектам
+        projects = Project.objects.filter(Q(title__icontains=query) | Q(unique_code__icontains=query))[:5]
+        for p in projects:
+            results.append({
+                'id': p.id,
+                'title': p.title,
+                'subtitle': f"Проект • {p.unique_code}",
+                'type': 'project',
+                'url': f'/projects/{p.id}'
+            })
+            
+        # 2. Поиск по компаниям
+        companies = Company.objects.filter(Q(name__icontains=query) | Q(short_name__icontains=query))[:3]
+        for c in companies:
+            results.append({
+                'id': c.id,
+                'title': c.short_name,
+                'subtitle': f"Компания • {c.name}",
+                'type': 'company',
+                'url': '/companies'
+            })
+            
+        # 3. Поиск по статьям затрат (ТРУ)
+        budget_items = BudgetItem.objects.filter(Q(tru_code__icontains=query) | Q(vendor_name__icontains=query)).select_related('project')[:3]
+        for b in budget_items:
+            results.append({
+                'id': b.id,
+                'title': b.tru_code,
+                'subtitle': f"Бюджет ({b.category}) • {b.project.title}",
+                'type': 'budget',
+                'url': f'/projects/{b.project.id}?tab=budget'
+            })
+            
+        # 4. Поиск по пользователям
+        users = User.objects.filter(Q(first_name__icontains=query) | Q(last_name__icontains=query) | Q(email__icontains=query))[:3]
+        for u in users:
+            results.append({
+                'id': u.id,
+                'title': u.get_full_name() or u.email,
+                'subtitle': f"Пользователь • {u.role}",
+                'type': 'user',
+                'url': '/admin/users'
+            })
+            
+        return Response({'results': results})
+
+from django.template.loader import render_to_string
+from django.http import HttpResponse
+
+class ProjectPrintHTMLAPIView(APIView):
+    # Разрешаем доступ без токена для простоты открытия в новом окне, 
+    # либо передаем токен в URL. Для безопасности лучше проверять токен из GET параметра.
+    permission_classes = [AllowAny]
+    
+    def get(self, request, pk):
+        # В реальной системе здесь должна быть валидация токена из GET параметра
+        project = get_object_or_404(Project, pk=pk)
+        
+        budget_items = BudgetItem.objects.filter(project=project)
+        risks = Risk.objects.filter(project=project)
+        
+        context = {
+            'project': project,
+            'budget_items': budget_items,
+            'risks': risks,
+            'current_date': timezone.now().strftime('%d.%m.%Y %H:%M')
+        }
+        
+        html = render_to_string('core/pdf_project.html', context)
+        return HttpResponse(html)
+
+
+# ============================================================
+# Feature 3: Layout Settings API (Drag-and-Drop Dashboard)
+# ============================================================
+class LayoutSettingsAPIView(APIView):
+    """GET/POST layout JSON for the current user's dashboard."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        page_key = request.query_params.get('page_key', 'portfolio_dashboard')
+        from .models import LayoutSettings
+        # Priority: user-specific → global default
+        layout = LayoutSettings.objects.filter(
+            user=request.user, page_key=page_key
+        ).first()
+        if not layout:
+            layout = LayoutSettings.objects.filter(
+                scope='GLOBAL', page_key=page_key
+            ).first()
+        if layout:
+            return Response({'layout': layout.layout_json, 'page_key': page_key})
+        return Response({'layout': None, 'page_key': page_key})
+
+    def post(self, request):
+        page_key = request.data.get('page_key', 'portfolio_dashboard')
+        layout_json = request.data.get('layout')
+        if layout_json is None:
+            return Response({'error': 'layout is required'}, status=400)
+        from .models import LayoutSettings
+        obj, created = LayoutSettings.objects.update_or_create(
+            user=request.user,
+            page_key=page_key,
+            defaults={
+                'scope': 'USER',
+                'layout_json': layout_json,
+            }
+        )
+        return Response({'status': 'saved', 'created': created})
+
+
+# ============================================================
+# Feature 6: Consolidation Analyze-Items API (with RapidFuzz)
+# ============================================================
+class ConsolidationAnalyzeAPIView(APIView):
+    """Analyze active budget items for duplicates using RapidFuzz."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from apps.budget.models import BudgetItem
+        from apps.core.utils.tru_cluster import cluster_tru_items
+
+        user = request.user
+        if user.role == 'ADMIN':
+            items_qs = BudgetItem.objects.select_related('project', 'project__subsidiary').filter(
+                project__status__in=['PLANNING', 'DRAFT', 'IN_REVIEW', 'APPROVED', 'ACTIVE']
+            )
+        elif hasattr(user, 'company') and user.company:
+            descendants = user.company.get_descendants(include_self=True)
+            items_qs = BudgetItem.objects.select_related('project', 'project__subsidiary').filter(
+                project__subsidiary__in=descendants,
+                project__status__in=['PLANNING', 'DRAFT', 'IN_REVIEW', 'APPROVED', 'ACTIVE']
+            )
+        else:
+            return Response({'clusters': []})
+
+        items_data = []
+        for item in items_qs:
+            items_data.append({
+                'id': item.id,
+                'tru_code': getattr(item, 'tru_code', ''),
+                'name': getattr(item, 'vendor_name', '') or getattr(item, 'tru_code', ''),
+                'type': 'budget_item',
+                'total_amount': float(getattr(item, 'total_amount', 0) or 0),
+                'project_id': item.project_id,
+                'project_title': item.project.title,
+                'company': item.project.subsidiary.name if item.project.subsidiary else '',
+            })
+
+        clusters = cluster_tru_items(items_data, threshold=75.0)
+        return Response({'clusters': clusters, 'total_items': len(items_data)})
+
+
+# ============================================================
+# Feature 8: Excel Import Validator API
+# ============================================================
+class ExcelImportValidateAPIView(APIView):
+    """
+    Validates an uploaded Excel file for budget fact import.
+    Returns row-level errors without saving anything.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        import openpyxl
+        from apps.budget.models import BudgetItem
+
+        file = request.FILES.get('file')
+        if not file:
+            return Response({'error': 'No file provided'}, status=400)
+
+        errors = []
+        valid_rows = []
+
+        try:
+            wb = openpyxl.load_workbook(file, data_only=True)
+            ws = wb.active
+            headers = [str(cell.value).strip() if cell.value else '' for cell in ws[1]]
+
+            required_columns = {'tru_code', 'amount', 'date'}
+            header_lower = {h.lower() for h in headers}
+            missing = required_columns - header_lower
+            if missing:
+                return Response({
+                    'valid': False,
+                    'errors': [{'row': 1, 'error': f'Отсутствуют обязательные колонки: {", ".join(missing)}'}],
+                    'valid_rows': []
+                })
+
+            col_map = {h.lower(): i for i, h in enumerate(headers)}
+
+            for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row):
+                    continue
+                row_errors = []
+
+                # Validate date
+                date_val = row[col_map.get('date', -1)] if 'date' in col_map else None
+                if date_val is None:
+                    row_errors.append(f'Строка {row_idx}: поле "date" пустое')
+
+                # Validate amount
+                amount_val = row[col_map.get('amount', -1)] if 'amount' in col_map else None
+                try:
+                    if amount_val is not None:
+                        float(str(amount_val).replace(' ', '').replace(',', '.'))
+                    else:
+                        row_errors.append(f'Строка {row_idx}: поле "amount" пустое')
+                except (ValueError, TypeError):
+                    row_errors.append(f'Строка {row_idx}: поле "amount" = "{amount_val}" — не число')
+
+                # Validate tru_code exists
+                tru_val = row[col_map.get('tru_code', -1)] if 'tru_code' in col_map else None
+                if tru_val:
+                    exists = BudgetItem.objects.filter(tru_code=str(tru_val).strip()).exists()
+                    if not exists:
+                        row_errors.append(f'Строка {row_idx}: Код ТРУ "{tru_val}" не найден в справочнике системы')
+                else:
+                    row_errors.append(f'Строка {row_idx}: поле "tru_code" пустое')
+
+                if row_errors:
+                    for err in row_errors:
+                        errors.append({'row': row_idx, 'error': err})
+                else:
+                    valid_rows.append({'row': row_idx, 'tru_code': tru_val, 'amount': amount_val, 'date': str(date_val)})
+
+        except Exception as e:
+            return Response({'valid': False, 'errors': [{'row': 0, 'error': f'Ошибка чтения файла: {str(e)}'}], 'valid_rows': []}, status=400)
+
+        return Response({
+            'valid': len(errors) == 0,
+            'errors': errors,
+            'valid_rows': valid_rows,
+            'total_rows': len(valid_rows) + len(errors)
+        })

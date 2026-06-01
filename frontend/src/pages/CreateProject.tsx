@@ -225,11 +225,11 @@ const CreateProject: React.FC = () => {
       </div>
 
       <div className="px-2">
-        {currentStep === 1 && <Step1Identification onAddResult={() => setShowKeyResults(true)} />}
+        {currentStep === 1 && <Step1Identification onAddResult={() => setShowKeyResults(true)} companies={companies} />}
         {currentStep === 2 && <Step2Budget />}
         {currentStep === 3 && <Step3Risks />}
         {currentStep === 4 && <Step4Review onNext={() => setCurrentStep(5)} />}
-        {currentStep === 5 && <Step5ApprovalRoute />}
+        {currentStep === 5 && <Step5ApprovalRoute companies={companies} />}
       </div>
 
       {/* Error Sidebar */}
@@ -340,7 +340,7 @@ const IdentificationHeader = () => {
   );
 };
 
-const Step1Identification: React.FC<{ onAddResult: () => void }> = ({ onAddResult }) => {
+const Step1Identification: React.FC<{ onAddResult: () => void, companies: any[] }> = ({ onAddResult, companies }) => {
   const { project, setProject } = useProject();
   const [users, setUsers] = React.useState<any[]>([]);
 
@@ -703,7 +703,6 @@ const BudgetStructure = () => {
       price: 0,
       amount: 0,
       comment: '',
-      type: budgetType // We can track the type directly if needed, or deduce from category
     };
     setBudgetItems([...budgetItems, newItem]);
   };
@@ -1995,12 +1994,19 @@ const Step4Review = ({ onNext }: { onNext: () => void }) => {
   );
 };
 
-const Step5ApprovalRoute = () => {
+const Step5ApprovalRoute: React.FC<{ companies: any[] }> = ({ companies }) => {
   const { project, setProject, routeSteps, setRouteSteps, handleSave, isSaving } = useProject();
   const navigate = useNavigate();
   const [users, setUsers] = React.useState<any[]>([]);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [routeType, setRouteType] = useState<'typical' | 'custom'>('custom');
+  
+  // Find selected company's share percentage
+  const selectedCompany = companies?.find(c => c.name === project.company);
+  const sharePercentage = selectedCompany ? Number(selectedCompany.share_percentage) : 100;
+  const isLocalRoute = sharePercentage < 50;
+
+  // If local route, default to 'typical' which we will define dynamically
+  const [routeType, setRouteType] = useState<'typical' | 'custom'>('typical');
 
   React.useEffect(() => {
     userService.list().then(res => setUsers(res.data)).catch(err => console.error(err));
@@ -2022,10 +2028,16 @@ const Step5ApprovalRoute = () => {
   };
 
   // Predefined typical template steps that cannot be modified
-  const typicalSteps = [
+  // Smart Routing based on Share Percentage
+  const typicalSteps = isLocalRoute ? [
+    { id: 1, role: 'Локальный руководитель проекта', user: 'local_manager@kz', type: 'Согласование' },
+    { id: 2, role: 'Локальный фин. менеджер', user: 'local_fin@kz', type: 'Согласование' },
+    { id: 3, role: 'Генеральный директор ДЗО', user: 'ceo_dzo@kz', type: 'Утверждение' },
+  ] : [
     { id: 1, role: 'Руководитель проекта', user: 'admin@sk.kz', type: 'Согласование' },
     { id: 2, role: 'Финансовый менеджер', user: 'boss@sk.kz', type: 'Согласование' },
-    { id: 3, role: 'Генеральный директор', user: 'initiator@sk.kz', type: 'Утверждение' },
+    { id: 3, role: 'Генеральный директор', user: 'initiator@sk.kz', type: 'Согласование' },
+    { id: 4, role: 'Центральный аппарат Фонда', user: 'fund@sk.kz', type: 'Утверждение' },
   ];
 
   const displayedSteps = routeType === 'typical' ? typicalSteps : routeSteps;
@@ -2081,8 +2093,10 @@ const Step5ApprovalRoute = () => {
                      </div>
                   </div>
                   <div>
-                     <p className="text-[11px] font-black text-enterprise-navy uppercase tracking-tight mb-1">Типовой маршрут</p>
-                     <p className="text-[9px] text-slate-400 font-bold leading-relaxed">Использовать стандартный маршрут согласования по роли</p>
+                     <p className="text-[11px] font-black text-enterprise-navy uppercase tracking-tight mb-1">
+                        Типовой маршрут {isLocalRoute ? '(Локальный < 50%)' : '(Полный > 50%)'}
+                     </p>
+                     <p className="text-[9px] text-slate-400 font-bold leading-relaxed">Умная маршрутизация ({sharePercentage}% доля Фонда)</p>
                   </div>
                </div>
                <div 

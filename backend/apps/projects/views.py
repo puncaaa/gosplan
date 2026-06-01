@@ -25,7 +25,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.role == 'ADMIN':
             return Project.objects.all()
-        return Project.objects.filter(subsidiary=user.company)
+        if hasattr(user, 'company') and user.company:
+            # Hierarchical: show projects of this company AND all its subsidiaries
+            descendant_companies = user.company.get_descendants(include_self=True)
+            return Project.objects.filter(subsidiary__in=descendant_companies)
+        return Project.objects.none()
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)

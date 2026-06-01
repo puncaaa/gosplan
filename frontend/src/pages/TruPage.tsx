@@ -1,10 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Database, Search, Plus, Filter, MoreVertical, 
-  CheckCircle2, X, Edit2, Trash2, ShieldAlert,
-  ShoppingBag, HardHat, Compass, Briefcase, BookOpen, 
-  ChevronLeft, ChevronRight
-} from 'lucide-react';
+import { Search, Filter, Plus, Edit2, Trash2, X, ChevronRight, Check, Loader2, Database, MoreVertical, CheckCircle2, ShieldAlert, ShoppingBag, HardHat, Compass, Briefcase, BookOpen, ChevronLeft } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 interface TruItem {
@@ -270,7 +265,7 @@ const TruPage: React.FC = () => {
   const handleRunClustering = async () => {
     try {
       setIsClustering(true);
-      const { api } = await import('../services/api');
+      const { default: api } = await import('../services/api');
       const res = await api.post('/core/api/tru/cluster/', { items: truItems, threshold: 85.0 });
       setClusters(res.data.clusters);
       setShowDuplicates(true);

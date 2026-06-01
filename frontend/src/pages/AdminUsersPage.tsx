@@ -143,7 +143,7 @@ const AdminUsersPage: React.FC = () => {
   const fetchNotificationMatrix = async () => {
      try {
         setLoadingNotifications(true);
-        const { api } = await import('../services/api');
+        const { default: api } = await import('../services/api');
         const res = await api.get('/notifications/matrix/');
         setNotificationMatrix(res.data);
      } catch (e) {
@@ -162,7 +162,7 @@ const AdminUsersPage: React.FC = () => {
      setNotificationMatrix(prev => prev.map(m => m.id === id ? { ...m, [channel]: newValue } : m));
      
      try {
-        const { api } = await import('../services/api');
+        const { default: api } = await import('../services/api');
         await api.patch(`/notifications/matrix/${id}/`, { [channel]: newValue });
      } catch (e) {
         console.error('Failed to update matrix', e);

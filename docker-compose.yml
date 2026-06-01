@@ -29,6 +29,7 @@ services:
     volumes:
       - ./backend:/app
       - ./backend/legacy_data.xlsx:/app/legacy_data.xlsx
+      - ./frontend/dist:/app/frontend/dist
 
 
     environment:

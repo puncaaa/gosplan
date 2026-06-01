@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { 
-  Search, Filter, Plus, Upload, Download, 
+  Search, Plus, Upload, Download, 
   MoreVertical, ChevronLeft, ChevronRight, X, Loader2, GitCompare, Trash2, Star, Activity, User, Folder
 } from 'lucide-react';
-import { projectService } from '../services/api';
+import { projectService, companyService } from '../services/api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { TreeSelect } from '../components/common/TreeSelect';
 
 const ProjectRegistry: React.FC = () => {
   const navigate = useNavigate();
@@ -35,6 +36,11 @@ const ProjectRegistry: React.FC = () => {
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
 
+  // Company filter
+  const [companies, setCompanies] = useState<any[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | string | null>(null);
+  const [selectedCompanyName, setSelectedCompanyName] = useState<string>('');
+
   const toggleGroup = (company: string) => {
     setExpandedGroups(prev => ({
       ...prev,
@@ -54,10 +60,25 @@ const ProjectRegistry: React.FC = () => {
   const fetchProjects = async () => {
     try {
       setLoading(true);
-      const response = await projectService.list();
-      setProjects(response.data);
-      const logs = await projectService.getActivityLog();
-      setActivityLogs(logs.data);
+      const [projRes, logRes, compRes] = await Promise.all([
+        projectService.list(),
+        projectService.getActivityLog(),
+        companyService.list(),
+      ]);
+      setProjects(projRes.data);
+      setActivityLogs(logRes.data);
+      // Normalise company data: TreeSelect expects { id, name, parent } shape
+      const rawCompanies: any[] = Array.isArray(compRes.data)
+        ? compRes.data
+        : compRes.data?.results ?? [];
+      setCompanies(
+        rawCompanies.map((c: any) => ({
+          id: c.id,
+          name: c.name || c.short_name || c.title || String(c.id),
+          parent: c.parent ?? c.parent_id ?? null,
+          level: c.level ?? 0,
+        }))
+      );
     } catch (error) {
       console.error('Failed to fetch data:', error);
     } finally {
@@ -131,6 +152,24 @@ const ProjectRegistry: React.FC = () => {
 
   const isHistoryTab = activeTab === 'История изменений';
 
+  // Collect all descendant IDs for the selected company so that child companies
+  // are included when a parent node is selected in the TreeSelect.
+  const getDescendantIds = (rootId: number | string | null): Set<number> => {
+    const ids = new Set<number>();
+    if (rootId === null) return ids;
+    const queue: (number | string)[] = [rootId];
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      companies.forEach(c => {
+        if (c.id === current) ids.add(c.id as number);
+        if (c.parent === current) queue.push(c.id);
+      });
+    }
+    return ids;
+  };
+
+  const selectedCompanyIds = getDescendantIds(selectedCompanyId);
+
   const filteredProjects = projects.filter(project => {
     const matchesSearch = 
       project.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -143,7 +182,14 @@ const ProjectRegistry: React.FC = () => {
       (activeTab === 'На доработке' && project.status === 'REVISION') ||
       (activeTab === 'Утвержденные' && project.status === 'APPROVED');
 
-    return matchesSearch && matchesTab;
+    const matchesCompany =
+      selectedCompanyId === null ||
+      selectedCompanyIds.has(project.company) ||
+      (project.company_name &&
+        selectedCompanyIds.size === 0 &&
+        project.company_name === selectedCompanyName);
+
+    return matchesSearch && matchesTab && matchesCompany;
   });
 
   const filteredActivityLogs = activityLogs.filter(log => {
@@ -225,8 +271,8 @@ const ProjectRegistry: React.FC = () => {
 
       {/* Search Row */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3 flex-1 max-w-md">
-          <div className="relative flex-1 group">
+        <div className="flex items-center gap-3 flex-1">
+          <div className="relative flex-1 max-w-sm group">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300 group-focus-within:text-blue-500 transition-colors" />
             <input 
               type="text" 
@@ -236,9 +282,30 @@ const ProjectRegistry: React.FC = () => {
               className="w-full pl-12 pr-4 py-3 bg-white border border-slate-100 rounded-2xl text-xs font-bold text-enterprise-navy focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all shadow-sm placeholder:text-slate-300"
             />
           </div>
-          <button className="p-3 bg-white border border-slate-100 rounded-2xl text-slate-400 hover:text-enterprise-navy hover:border-slate-300 transition-all shadow-sm">
-            <Filter className="w-4 h-4" />
-          </button>
+
+          {/* Company TreeSelect filter */}
+          <div className="relative flex items-center gap-2 min-w-[220px] max-w-xs">
+            <TreeSelect
+              options={companies}
+              value={selectedCompanyId}
+              onChange={(id, name) => {
+                setSelectedCompanyId(id);
+                setSelectedCompanyName(name);
+                setCurrentPage(1);
+              }}
+              placeholder="Фильтр по компании"
+              className="flex-1"
+            />
+            {selectedCompanyId !== null && (
+              <button
+                onClick={() => { setSelectedCompanyId(null); setSelectedCompanyName(''); setCurrentPage(1); }}
+                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors z-10"
+                title="Сбросить фильтр"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

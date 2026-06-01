@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Паспорт Проекта</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 2cm;
+            @frame header_frame {
+                -pdf-frame-content: header_content;
+                left: 50pt; width: 512pt; top: 30pt; height: 40pt;
+            }
+            @frame footer_frame {
+                -pdf-frame-content: footer_content;
+                left: 50pt; width: 512pt; top: 772pt; height: 20pt;
+            }
+        }
+        body {
+            font-family: "Helvetica", "Arial", sans-serif;
+            font-size: 11pt;
+            color: #333333;
+        }
+        h1 {
+            color: #1e3a8a;
+            font-size: 18pt;
+            text-align: center;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+        h2 {
+            color: #1e40af;
+            font-size: 14pt;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 5px;
+            margin-top: 20px;
+        }
+        .meta-table {
+            width: 100%;
+            margin-bottom: 20px;
+            border-collapse: collapse;
+        }
+        .meta-table td {
+            padding: 8px;
+            border-bottom: 1px solid #f3f4f6;
+        }
+        .meta-label {
+            font-weight: bold;
+            color: #6b7280;
+            width: 30%;
+        }
+        .meta-value {
+            color: #111827;
+            font-weight: bold;
+        }
+        .status-badge {
+            background-color: #d1fae5;
+            color: #065f46;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 10pt;
+            font-weight: bold;
+        }
+        .budget-box {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            text-align: center;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .budget-amount {
+            font-size: 16pt;
+            font-weight: bold;
+            color: #4c1d95;
+        }
+        table.data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        table.data-table th, table.data-table td {
+            border: 1px solid #cbd5e1;
+            padding: 8px;
+            text-align: left;
+            font-size: 10pt;
+        }
+        table.data-table th {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: bold;
+        }
+        .watermark {
+            position: absolute;
+            top: 40%;
+            left: 20%;
+            transform: rotate(-45deg);
+            font-size: 60pt;
+            color: rgba(226, 232, 240, 0.4);
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="header_content">
+        <table style="width:100%">
+            <tr>
+                <td style="text-align:left; font-weight:bold; color:#1e3a8a;">GOSPLAN ENTERPRISE EPM</td>
+                <td style="text-align:right; color:#64748b; font-size:9pt;">Сгенерировано: {{ current_date }}</td>
+            </tr>
+        </table>
+        <hr style="border: 0.5px solid #e2e8f0;">
+    </div>
+
+    <div id="footer_content" style="text-align:center; font-size:9pt; color:#94a3b8;">
+        Страница <pdf:pagenumber> из <pdf:pagecount> | {{ project.unique_code }}
+    </div>
+
+    {% if project.is_signed %}
+    <div class="watermark">ПОДПИСАНО ЭЦП</div>
+    {% endif %}
+
+    <h1>Паспорт ИТ-Проекта</h1>
+
+    <table class="meta-table">
+        <tr>
+            <td class="meta-label">Код проекта:</td>
+            <td class="meta-value">{{ project.unique_code }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Наименование:</td>
+            <td class="meta-value">{{ project.title }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Статус:</td>
+            <td class="meta-value">
+                <span class="status-badge">{{ project.get_status_display }}</span>
+            </td>
+        </tr>
+        <tr>
+            <td class="meta-label">Компания (ДЗО):</td>
+            <td class="meta-value">{{ project.company.name|default:"-" }}</td>
+        </tr>
+        <tr>
+            <td class="meta-label">Инициатор:</td>
+            <td class="meta-value">{{ project.initiator|default:"-" }}</td>
+        </tr>
+    </table>
+
+    <div class="budget-box">
+        <div style="color: #64748b; font-size: 10pt; font-weight: bold; margin-bottom: 5px;">ОБЩИЙ БЮДЖЕТ ПРОЕКТА</div>
+        <div class="budget-amount">{{ project.total_budget|floatformat:2 }} тг.</div>
+    </div>
+
+    <h2>Обоснование проекта</h2>
+    <p style="text-align: justify; line-height: 1.5; color: #475569;">
+        {{ project.justification|default:"Обоснование не предоставлено."|linebreaks }}
+    </p>
+
+    <h2>Статьи затрат (Бюджет)</h2>
+    {% if budget_items %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Категория</th>
+                <th>Код ТРУ</th>
+                <th>Поставщик</th>
+                <th style="text-align: right;">Сумма (тг)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in budget_items %}
+            <tr>
+                <td>{{ item.category }}</td>
+                <td>{{ item.tru_code }}</td>
+                <td>{{ item.vendor_name|default:"-" }}</td>
+                <td style="text-align: right;">{{ item.total_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #64748b; font-style: italic;">Бюджетные статьи не найдены.</p>
+    {% endif %}
+
+    <h2>Ключевые риски</h2>
+    {% if risks %}
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Риск</th>
+                <th>Влияние</th>
+                <th>Вероятность</th>
+                <th>Статус</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for risk in risks %}
+            <tr>
+                <td>{{ risk.title }}</td>
+                <td>{{ risk.impact }}</td>
+                <td>{{ risk.probability }}</td>
+                <td>{{ risk.status }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p style="color: #64748b; font-style: italic;">Реестр рисков пуст.</p>
+    {% endif %}
+
+    <div style="margin-top: 50px; text-align: center;">
+        {% if project.is_signed %}
+        <div style="display: inline-block; border: 2px solid #10b981; padding: 10px 20px; border-radius: 8px; color: #047857;">
+            <strong>✓ ДОКУМЕНТ УТВЕРЖДЕН И ПОДПИСАН ЭЦП</strong><br>
+            <span style="font-size: 8pt;">Хэш подписи: {{ project.signature_hash|default:"N/A" }}</span>
+        </div>
+        {% else %}
+        <div style="display: inline-block; border: 2px dashed #cbd5e1; padding: 10px 20px; border-radius: 8px; color: #64748b;">
+            Документ находится на согласовании (без подписи)
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        window.onload = function() {
+            window.print();
+        };
+    </script>
+</body>
+</html>

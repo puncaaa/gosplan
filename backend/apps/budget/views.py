@@ -637,3 +637,96 @@ class BudgetRedistributionAPIView(APIView):
             'message': 'Запрос на перераспределение бюджета успешно отправлен и находится на рассмотрении финансового контроллера.'
         })
 
+import openpyxl
+from datetime import datetime
+
+class BudgetFactImportAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request):
+        file = request.FILES.get('file')
+        project_id = request.data.get('project_id')
+        
+        if not file:
+            return Response({'error': 'Файл не загружен'}, status=status.HTTP_400_BAD_REQUEST)
+        if not project_id:
+            return Response({'error': 'project_id обязателен'}, status=status.HTTP_400_BAD_REQUEST)
+
+        project = get_object_or_404(Project, pk=project_id)
+        
+        try:
+            wb = openpyxl.load_workbook(file, data_only=True)
+            sheet = wb.active
+            
+            facts_created = 0
+            errors = []
+            
+            # Предполагаем структуру колонок:
+            # 0: Дата (YYYY-MM-DD или строка)
+            # 1: Назначение платежа (TRU код или описание)
+            # 2: Сумма
+            # 3: Описание (опционально)
+            
+            for row_idx, row in enumerate(sheet.iter_rows(min_row=2, values_only=True), start=2):
+                if not any(row): continue # пустая строка
+                
+                try:
+                    raw_date, tru_code, amount, description = row[0], row[1], row[2], (row[3] if len(row) > 3 else "")
+                    
+                    # Парсинг даты
+                    if isinstance(raw_date, datetime):
+                        t_date = raw_date.date()
+                    elif isinstance(raw_date, str):
+                        try:
+                            t_date = datetime.strptime(raw_date, '%Y-%m-%d').date()
+                        except ValueError:
+                            t_date = datetime.strptime(raw_date, '%d.%m.%Y').date()
+                    else:
+                        raise ValueError("Неверный формат даты")
+                        
+                    # Парсинг суммы
+                    if not amount: raise ValueError("Сумма не указана")
+                    fact_amount = float(amount)
+                    
+                    # Поиск budget_item по TRU
+                    budget_item = None
+                    if tru_code:
+                        budget_item = BudgetItem.objects.filter(project=project, tru_code__icontains=str(tru_code)).first()
+                        
+                    fact = BudgetFact.objects.create(
+                        project=project,
+                        budget_item=budget_item,
+                        amount_actual=fact_amount,
+                        transaction_date=t_date,
+                        description=str(description or f"Импорт из Excel (Строка {row_idx})"),
+                        source_system='EXCEL'
+                    )
+                    
+                    # Обновление аллокаций
+                    if budget_item:
+                        alloc, _ = MonthlyAllocation.objects.get_or_create(
+                            budget_item=budget_item,
+                            year=t_date.year,
+                            month=t_date.month,
+                            defaults={'amount_planned': 0}
+                        )
+                        alloc.amount_actual = float(alloc.amount_actual or 0) + fact_amount
+                        alloc.save()
+                        
+                    facts_created += 1
+                except Exception as e:
+                    errors.append(f"Ошибка в строке {row_idx}: {str(e)}")
+                    
+            if len(errors) > 0 and facts_created == 0:
+                return Response({'status': 'error', 'message': 'Не удалось импортировать данные', 'errors': errors}, status=status.HTTP_400_BAD_REQUEST)
+                
+            return Response({
+                'status': 'success',
+                'message': f'Успешно импортировано записей: {facts_created}',
+                'errors': errors
+            })
+            
+        except Exception as e:
+            return Response({'error': f'Ошибка обработки файла: {str(e)}'}, status=status.HTTP_400_BAD_REQUEST)
+

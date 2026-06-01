@@ -20,3 +20,23 @@ class ActivityLog(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new and self.user:
+            try:
+                from channels.layers import get_channel_layer
+                from asgiref.sync import async_to_sync
+                channel_layer = get_channel_layer()
+                if channel_layer:
+                    async_to_sync(channel_layer.group_send)(
+                        f'user_{self.user.id}',
+                        {
+                            'type': 'send_notification',
+                            'message': self.action,
+                            'notification_type': 'info'
+                        }
+                    )
+            except Exception as e:
+                print(f"WS Notification Error: {e}")

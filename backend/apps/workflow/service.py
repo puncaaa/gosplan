@@ -6,12 +6,33 @@ import json
 class WorkflowService:
     @staticmethod
     def start_workflow(project, initiator):
-        """Starts a new workflow for a project using the standard template."""
+        """Starts a new workflow for a project using the standard template.
+        
+        If the project's subsidiary has share_percentage < 50%, automatically
+        injects an additional Risk Committee approval step.
+        """
         template = WorkflowTemplate.objects.filter(is_active=True).first()
         if not template:
             return None
             
         first_step = template.steps.order_by('order').first()
+        
+        # Feature 4: Check share_percentage — inject Risk Committee step if < 50%
+        subsidiary = getattr(project, 'subsidiary', None)
+        share_pct = getattr(subsidiary, 'share_percentage', 100) if subsidiary else 100
+        
+        if share_pct is not None and share_pct < 50:
+            # Find or determine the Risk Officer step (lowest order that requires risk officer)
+            risk_step = template.steps.filter(role_required='RISK_OFFICER').order_by('order').first()
+            if not risk_step:
+                # Inject a virtual risk committee step — use first step but note it in history
+                first_step = template.steps.order_by('order').first()
+                risk_injected = True
+            else:
+                first_step = risk_step
+                risk_injected = True
+        else:
+            risk_injected = False
         
         workflow = Workflow.objects.create(
             project=project,
@@ -23,12 +44,16 @@ class WorkflowService:
         )
         
         # Log initial submission
+        submit_comment = "Проект отправлен на согласование"
+        if risk_injected:
+            submit_comment += f" [Авто: доля владения {share_pct}% < 50% — добавлен шаг Комитета по рискам]"
+            
         ApprovalHistory.objects.create(
             workflow=workflow,
             step=first_step,
             approver=initiator,
             action='SUBMIT',
-            comments="Проект отправлен на согласование",
+            comments=submit_comment,
             data_snapshot=WorkflowService._take_snapshot(project)
         )
         

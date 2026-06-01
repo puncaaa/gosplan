@@ -56,6 +56,10 @@ class Project(models.Model):
     start_date = models.DateField(null=True, blank=True)
     end_date = models.DateField(null=True, blank=True)
     
+    # E-Signature NCALayer Mock
+    is_signed = models.BooleanField(default=False)
+    signature_hash = models.CharField(max_length=255, null=True, blank=True)
+    
     initiator = models.CharField(max_length=255, blank=True, null=True)
     responsible = models.CharField(max_length=255, blank=True, null=True)
     sponsor = models.CharField(max_length=255, blank=True, null=True)
@@ -179,3 +183,28 @@ class PaymentCondition(models.Model):
 
     def __str__(self):
         return f"{self.payment_type} ({self.percent}%) for {self.object_name}"
+
+class LayoutSettings(models.Model):
+    """Stores drag-and-drop dashboard layout JSON per user/role."""
+    class LayoutScope(models.TextChoices):
+        USER = 'USER', 'Per User'
+        ROLE = 'ROLE', 'Per Role'
+        GLOBAL = 'GLOBAL', 'Global Default'
+
+    scope = models.CharField(max_length=10, choices=LayoutScope.choices, default=LayoutScope.USER)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        null=True, blank=True, related_name='layout_settings'
+    )
+    role = models.CharField(max_length=50, blank=True, help_text="Role name if scope=ROLE")
+    page_key = models.CharField(max_length=100, default='portfolio_dashboard',
+                                 help_text="Unique key identifying which page/dashboard this layout is for")
+    layout_json = models.JSONField(default=dict, help_text="react-grid-layout layout array")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('scope', 'user', 'page_key')
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"Layout [{self.page_key}] scope={self.scope} user={self.user_id}"

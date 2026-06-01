@@ -20,9 +20,12 @@ import TruPage from './pages/TruPage';
 import AdminUsersPage from './pages/AdminUsersPage';
 import LoginPage from './pages/LoginPage';
 import { useAuth } from './context/AuthContext';
+import { useWebSocket } from './hooks/useWebSocket';
 import { Settings } from 'lucide-react';
 import { checkPermission } from './lib/permissions';
+import ConsolidationPage from './pages/ConsolidationPage';
 
+// ... (WorkInProgress component remains unchanged above)
 const WorkInProgress: React.FC<{ title: string }> = ({ title }) => (
   <div className="h-full flex flex-col items-center justify-center p-12 text-center animate-in fade-in zoom-in duration-700 bg-slate-50/30 rounded-3xl border border-dashed border-slate-200 m-6">
     <div className="w-24 h-24 bg-white rounded-3xl flex items-center justify-center mb-8 shadow-2xl shadow-blue-100/50 border border-blue-50">
@@ -39,6 +42,7 @@ const WorkInProgress: React.FC<{ title: string }> = ({ title }) => (
 
 const App: React.FC = () => {
   const { isAuthenticated, isLoading, user } = useAuth();
+  useWebSocket(user?.id ? Number(user.id) : undefined);
 
   if (isLoading) {
     return (
@@ -72,6 +76,9 @@ const App: React.FC = () => {
             } />
             <Route path="/projects/:id" element={
               checkPermission(user?.role, 'proj_view') ? <ProjectDetail /> : <Navigate to="/dashboard" replace />
+            } />
+            <Route path="/consolidation" element={
+              checkPermission(user?.role, 'proj_view') ? <ConsolidationPage /> : <Navigate to="/dashboard" replace />
             } />
             
             {/* Budgeting */}

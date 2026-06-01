@@ -11,6 +11,34 @@ import {
 } from 'recharts';
 import { cn } from '../lib/utils';
 import { projectService, budgetService } from '../services/api';
+import api from '../services/api';
+import { Responsive as ResponsiveGridLayout } from 'react-grid-layout';
+import 'react-grid-layout/css/styles.css';
+import 'react-resizable/css/styles.css';
+
+// Custom WidthProvider — measures container and passes width prop down
+function WidthProvider<P extends object>(Component: React.ComponentType<P & { width: number }>) {
+  return function WidthProviderWrapper(props: Omit<P, 'width'>) {
+    const [width, setWidth] = useState(1200);
+    const ref = React.useRef<HTMLDivElement>(null);
+    useEffect(() => {
+      const node = ref.current;
+      if (!node) return;
+      const ro = new ResizeObserver(entries => {
+        for (const entry of entries) setWidth(entry.contentRect.width);
+      });
+      ro.observe(node);
+      return () => ro.disconnect();
+    }, []);
+    return (
+      <div ref={ref} style={{ width: '100%' }}>
+        <Component {...(props as P)} width={width} />
+      </div>
+    );
+  };
+}
+
+const ResponsiveGridLayoutWithWidth: any = WidthProvider(ResponsiveGridLayout);
 
 const ProjectPortfolio: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -24,6 +52,33 @@ const ProjectPortfolio: React.FC = () => {
   // UI Feedback States
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  // Dashboard Constructor States
+  const [isEditingDashboard, setIsEditingDashboard] = useState(false);
+  const defaultLayouts = {
+    lg: [
+      { i: 'budgetDistribution', x: 0, y: 0, w: 8, h: 3 },
+      { i: 'efficiency', x: 8, y: 0, w: 4, h: 3 },
+      { i: 'strategicInitiatives', x: 0, y: 3, w: 12, h: 2 },
+    ]
+  };
+  const [layouts, setLayouts] = useState<any>(null); // null = not yet loaded
+  const [layoutLoaded, setLayoutLoaded] = useState(false);
+
+  const saveLayout = async (currentLayout: any, allLayouts: any) => {
+    setLayouts(allLayouts);
+    // Update localStorage as offline cache
+    localStorage.setItem('dashboard_layouts', JSON.stringify(allLayouts));
+    // Persist to backend
+    try {
+      await api.post('core/api/layout/', {
+        page_key: 'portfolio_dashboard',
+        layout: allLayouts,
+      });
+    } catch (err) {
+      console.warn('Layout save to backend failed (cached locally):', err);
+    }
+  };
 
   const triggerToast = (msg: string) => {
     setToastMsg(msg);
@@ -157,6 +212,28 @@ const ProjectPortfolio: React.FC = () => {
         console.error('Failed to load portfolio live data:', error);
       } finally {
         setLoading(false);
+      }
+
+      // Load dashboard layout from backend; fall back to localStorage then defaultLayouts
+      try {
+        const layoutRes = await api.get('core/api/layout/', {
+          params: { page_key: 'portfolio_dashboard' },
+        });
+        const remoteLayout = layoutRes.data?.layout;
+        if (remoteLayout && Object.keys(remoteLayout).length > 0) {
+          setLayouts(remoteLayout);
+          localStorage.setItem('dashboard_layouts', JSON.stringify(remoteLayout));
+        } else {
+          // Fall back to localStorage cache or defaultLayouts
+          const cached = localStorage.getItem('dashboard_layouts');
+          setLayouts(cached ? JSON.parse(cached) : defaultLayouts);
+        }
+      } catch (_err) {
+        // API unavailable — use local cache
+        const cached = localStorage.getItem('dashboard_layouts');
+        setLayouts(cached ? JSON.parse(cached) : defaultLayouts);
+      } finally {
+        setLayoutLoaded(true);
       }
     };
     fetchLivePortfolioData();
@@ -419,17 +496,42 @@ const ProjectPortfolio: React.FC = () => {
 
       {/* RENDER VIEW ACCORDING TO ACTIVE TAB */}
       {activeTab === 'dashboards' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Budget distribution bar chart */}
-          <div className="lg:col-span-8 card p-6 flex flex-col justify-between">
-            <div className="flex items-center justify-between mb-6">
-               <h3 className="font-black text-xs text-enterprise-navy uppercase tracking-widest">
-                 Распределение бюджета по ИТ-направлениям ({hasLiveProjects ? 'Реальные данные' : 'Демо данные'})
-               </h3>
-               <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full uppercase tracking-wider">
-                 {hasLiveProjects ? 'В миллионах ₸' : 'В миллиардах ₸'}
-               </span>
-            </div>
+        <div className="space-y-4">
+          <div className="flex justify-end">
+             <button 
+                onClick={() => setIsEditingDashboard(!isEditingDashboard)}
+                className={cn(
+                   "btn-secondary px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all",
+                   isEditingDashboard ? "bg-blue-600 text-white border-blue-600" : "text-blue-600"
+                )}
+             >
+                {isEditingDashboard ? 'Сохранить дашборд' : 'Редактировать дашборд (No-Code)'}
+             </button>
+          </div>
+          
+          {layoutLoaded ? (
+          <ResponsiveGridLayoutWithWidth
+            // @ts-ignore
+            className="layout -mx-3"
+            layouts={layouts}
+            breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+            cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
+            rowHeight={120}
+            onLayoutChange={saveLayout}
+            isDraggable={isEditingDashboard}
+            isResizable={isEditingDashboard}
+            margin={[24, 24]}
+          >
+            {/* Budget distribution bar chart */}
+            <div key="budgetDistribution" className={cn("card p-6 flex flex-col justify-between", isEditingDashboard && "border-2 border-dashed border-blue-400 cursor-move shadow-xl")}>
+              <div className="flex items-center justify-between mb-6">
+                 <h3 className="font-black text-xs text-enterprise-navy uppercase tracking-widest">
+                   Распределение бюджета по ИТ-направлениям
+                 </h3>
+                 <span className="text-[9px] font-black text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full uppercase tracking-wider">
+                   {hasLiveProjects ? 'В миллионах ₸' : 'В миллиардах ₸'}
+                 </span>
+              </div>
             <div className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={directionData}>
@@ -447,19 +549,19 @@ const ProjectPortfolio: React.FC = () => {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </div>
+            </div>
 
-          {/* Efficiency & Strong sides */}
-          <div className="lg:col-span-4 card p-6 flex flex-col justify-between">
-             <div className="text-center flex flex-col items-center">
-                <h3 className="font-black text-xs text-slate-400 uppercase tracking-widest mb-6">Индекс эффективности портфеля</h3>
-                <div className="relative w-36 h-36 flex items-center justify-center">
-                   <svg className="w-full h-full transform -rotate-90">
-                      <circle cx="72" cy="72" r="64" stroke="currentColor" strokeWidth="10" fill="transparent" className="text-slate-100" />
-                      <circle cx="72" cy="72" r="64" stroke="currentColor" strokeWidth="10" fill="transparent" strokeDasharray="402.12" strokeDashoffset="40.21" className="text-indigo-600" />
-                   </svg>
-                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      <span className="text-4xl font-black text-enterprise-navy">9.2</span>
+            {/* Efficiency & Strong sides */}
+            <div key="efficiency" className={cn("card p-6 flex flex-col justify-between", isEditingDashboard && "border-2 border-dashed border-blue-400 cursor-move shadow-xl")}>
+               <div className="text-center flex flex-col items-center">
+                  <h3 className="font-black text-xs text-slate-400 uppercase tracking-widest mb-6">Индекс эффективности портфеля</h3>
+                  <div className="relative w-36 h-36 flex items-center justify-center">
+                     <svg className="w-full h-full transform -rotate-90">
+                        <circle cx="72" cy="72" r="64" stroke="currentColor" strokeWidth="10" fill="transparent" className="text-slate-100" />
+                        <circle cx="72" cy="72" r="64" stroke="currentColor" strokeWidth="10" fill="transparent" strokeDasharray="402.12" strokeDashoffset="40.21" className="text-indigo-600" />
+                     </svg>
+                     <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-4xl font-black text-enterprise-navy">9.2</span>
                       <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">из 10</span>
                    </div>
                 </div>
@@ -482,11 +584,11 @@ const ProjectPortfolio: React.FC = () => {
           </div>
 
           {/* Strategic Initiatives Progress */}
-          <div className="lg:col-span-12 card p-6">
+          <div key="strategicInitiatives" className={cn("card p-6", isEditingDashboard && "border-2 border-dashed border-blue-400 cursor-move shadow-xl")}>
             <h3 className="font-black text-xs text-enterprise-navy uppercase tracking-widest mb-6">
-              Статус ключевых ИТ-Инициатив холдинга ({hasLiveProjects ? 'Реальный реестр' : 'Демо реестр'})
+              Статус ключевых ИТ-Инициатив холдинга
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 h-[calc(100%-2rem)] overflow-y-auto">
               {initiatives.map((proj, i) => (
                 <div key={i} className="p-5 border border-slate-100 rounded-2xl space-y-4 hover:border-slate-200 transition-colors">
                   <div className="flex justify-between items-start">
@@ -511,6 +613,12 @@ const ProjectPortfolio: React.FC = () => {
               ))}
             </div>
           </div>
+          </ResponsiveGridLayoutWithWidth>
+          ) : (
+            <div className="py-10 flex justify-center items-center">
+              <Loader2 className="w-6 h-6 text-blue-500 animate-spin" />
+            </div>
+          )}
         </div>
       )}
 
