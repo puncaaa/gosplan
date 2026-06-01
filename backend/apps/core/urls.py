@@ -1,11 +1,12 @@
 from django.urls import path
-from .views import ProjectWorkspaceView, ProjectUpdateView, ProjectListView, ProjectPrintView, ProjectDocumentUploadView, RiskListView, ProjectCreateView, ProjectSubscriberCreateView, ProjectCompareView, ProjectApprovalListView, ProjectVersionCreateView, ProjectTransitionView, GlobalSearchView, NotificationListView, CommentCreateView, ProjectRiskCreateView, ProjectKPICreateView, ProjectFullCreateAPIView, DashboardStatsAPIView, UserListAPIView, UserDetailAPIView, MyTasksAPIView, TaskDetailAPIView, CalendarEventsAPIView, ProjectListAPIView, ProjectDetailAPIView, ProjectUpdateAPIView, ProjectReturnRevisionAPIView, ProjectStartApprovalAPIView, NotificationDetailAPIView, NotificationClearAPIView, ProjectApproveStepAPIView, MyApprovalsAPIView, ActivityLogAPIView
+from .views import ProjectWorkspaceView, ProjectUpdateView, ProjectListView, ProjectPrintView, ProjectDocumentUploadView, RiskListView, ProjectCreateView, ProjectSubscriberCreateView, ProjectCompareView, ProjectApprovalListView, ProjectVersionCreateView, ProjectTransitionView, GlobalSearchView, NotificationListView, CommentCreateView, ProjectRiskCreateView, ProjectKPICreateView, ProjectFullCreateAPIView, DashboardStatsAPIView, UserListAPIView, UserDetailAPIView, MyTasksAPIView, TaskDetailAPIView, CalendarEventsAPIView, ProjectListAPIView, ProjectDetailAPIView, ProjectUpdateAPIView, ProjectReturnRevisionAPIView, ProjectStartApprovalAPIView, NotificationDetailAPIView, NotificationClearAPIView, ProjectApproveStepAPIView, MyApprovalsAPIView, ActivityLogAPIView, ProjectCellAuditListAPIView, TRUClusterAPIView
 
 urlpatterns = [
     path('users/', UserListAPIView.as_view(), name='user_list'),
     path('users/<int:pk>/', UserDetailAPIView.as_view(), name='user_detail'),
     path('projects/', ProjectListAPIView.as_view(), name='project_list_api'),
     path('projects/<int:pk>/', ProjectDetailAPIView.as_view(), name='project_detail_api'),
+    path('projects/<int:pk>/audits/', ProjectCellAuditListAPIView.as_view(), name='project_cell_audits_api'),
     path('projects/<int:pk>/update/', ProjectUpdateAPIView.as_view(), name='project_update_api'),
     path('projects/<int:pk>/approve_step/', ProjectApproveStepAPIView.as_view(), name='project_approve_step_api'),
     path('projects/<int:pk>/return_revision/', ProjectReturnRevisionAPIView.as_view(), name='project_return_revision_api'),
@@ -22,6 +23,7 @@ urlpatterns = [
     path('api/my_approvals/', MyApprovalsAPIView.as_view(), name='my_approvals_api'),
     path('api/calendar/', CalendarEventsAPIView.as_view(), name='calendar_events'),
     path('api/activity_log/', ActivityLogAPIView.as_view(), name='activity_log_api'),
+    path('api/tru/cluster/', TRUClusterAPIView.as_view(), name='tru_cluster_api'),
     path('', ProjectListView.as_view(), name='project_list'),
     path('approvals/', ProjectApprovalListView.as_view(), name='project_approval_list'),
     path('compare/', ProjectCompareView.as_view(), name='project_compare'),

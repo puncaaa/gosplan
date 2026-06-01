@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     'crispy_bootstrap5',
     'corsheaders',
     'drf_spectacular',
+    'mptt',
     
     # Local Apps - Domain Driven Design Core
     'apps.accounts.apps.AccountsConfig',

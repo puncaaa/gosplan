@@ -1,7 +1,7 @@
 from django.urls import path
 from .views import (
     BudgetItemUpdateView, PaymentScheduleUpdateView, PlanFactView, 
-    FactReceiverView, BudgetItemCreateView, BudgetCellUpdateView,
+    FactReceiverView, BudgetItemCreateView, BudgetCellUpdateAPIView,
     BudgetExecutionStatsAPIView, BudgetFactListCreateAPIView,
     BudgetFactDetailAPIView, BudgetFactDownloadAPIView,
     BudgetExportAPIView, BudgetRedistributionAPIView
@@ -9,7 +9,7 @@ from .views import (
 
 urlpatterns = [
     path('stats/', BudgetExecutionStatsAPIView.as_view(), name='budget_stats'),
-    path('item/cell-update/<int:item_id>/', BudgetCellUpdateView.as_view(), name='budget_cell_update'),
+    path('item/cell-update/<int:item_id>/', BudgetCellUpdateAPIView.as_view(), name='budget_cell_update'),
     path('item/add/<int:project_id>/', BudgetItemCreateView.as_view(), name='budget_item_create'),
     path('item/<int:pk>/update/', BudgetItemUpdateView.as_view(), name='budget_item_update'),
     path('schedule/<int:project_id>/update/', PaymentScheduleUpdateView.as_view(), name='payment_schedule_update'),

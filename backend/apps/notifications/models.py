@@ -44,3 +44,29 @@ class NotificationDelivery(models.Model):
 
     class Meta:
         verbose_name_plural = "Notification deliveries"
+
+class NotificationMatrix(models.Model):
+    class EventType(models.TextChoices):
+        PROJECT_CREATED = 'PROJECT_CREATED', 'Создан новый проект'
+        NEEDS_APPROVAL = 'NEEDS_APPROVAL', 'Требуется согласование'
+        APPROVED = 'APPROVED', 'Проект согласован'
+        REJECTED = 'REJECTED', 'Проект возвращен на доработку'
+        BUDGET_CHANGED = 'BUDGET_CHANGED', 'Бюджет изменен'
+
+    class Role(models.TextChoices):
+        INITIATOR = 'INITIATOR', 'Инициатор'
+        APPROVER = 'APPROVER', 'Согласующий'
+        ADMIN = 'ADMIN', 'Администратор'
+        VIEWER = 'VIEWER', 'Наблюдатель'
+
+    event = models.CharField(max_length=50, choices=EventType.choices)
+    role = models.CharField(max_length=50, choices=Role.choices)
+    
+    # Channels
+    in_app = models.BooleanField(default=True)
+    email = models.BooleanField(default=False)
+    telegram = models.BooleanField(default=False)
+
+    class Meta:
+        unique_together = ('event', 'role')
+        verbose_name_plural = "Notification matrices"

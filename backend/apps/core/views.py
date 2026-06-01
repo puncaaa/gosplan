@@ -584,6 +584,28 @@ class ProjectFullCreateAPIView(APIView):
                         details=f"Вы назначены согласующим проекта {project.unique_code}"
                     )
                 
+                # Check for dynamic routing by share_percentage
+                if project.company and project.company.share_percentage < 50:
+                    risk_user = User.objects.filter(is_superuser=True).first() or request.user
+                    risk_step = WorkflowStep.objects.create(
+                        template=template,
+                        order=len(route_steps) + 1,
+                        name="Комитет по рискам (Авто)",
+                        role_required='RISK_OFFICER'
+                    )
+                    WorkflowStepAssignment.objects.create(
+                        workflow=wf,
+                        step=risk_step,
+                        assignee=risk_user,
+                        status='IN_PROGRESS' if is_parallel else 'PENDING'
+                    )
+                    ActivityLog.objects.create(
+                        project=project,
+                        user=risk_user,
+                        action="Новая задача на согласование",
+                        details=f"Вы автоматически назначены в Комитет по рискам проекта {project.unique_code}"
+                    )
+
                 # Set first step
                 wf.current_step = template.steps.order_by('order').first()
                 wf.save()
@@ -903,6 +925,10 @@ class ProjectListView(LoginRequiredMixin, ListView):
         qs = super().get_queryset().select_related('company', 'created_by')
         user = self.request.user
         
+        if user.company:
+            descendants = user.company.get_descendants(include_self=True)
+            qs = qs.filter(company__in=descendants)
+
         # Mandatory isolation for Initiators
         if user.role == 'INITIATOR':
             qs = qs.filter(created_by=user)
@@ -1383,6 +1409,10 @@ class ProjectListAPIView(APIView):
     
     def get(self, request):
         projects = Project.objects.all().order_by('-created_at')
+        if request.user.company:
+            descendants = request.user.company.get_descendants(include_self=True)
+            projects = projects.filter(company__in=descendants)
+            
         if request.user.role == 'INITIATOR':
             from django.db.models import Q
             full_name = request.user.get_full_name().strip() if request.user.get_full_name() else ""
@@ -1939,6 +1969,30 @@ class ProjectReturnRevisionAPIView(APIView):
         project.status = 'REVISION'
         project.save()
 
+from apps.audit.models import CellAuditLog
+
+class ProjectCellAuditListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        project = get_object_or_404(Project, pk=pk)
+        audits = CellAuditLog.objects.filter(project=project).select_related('user').order_by('-timestamp')
+        
+        data = []
+        for a in audits:
+            data.append({
+                'id': a.id,
+                'user': a.user.get_full_name() if a.user else 'Система',
+                'table_name': a.table_name,
+                'row_id': a.row_id,
+                'column_name': a.column_name,
+                'old_value': a.old_value,
+                'new_value': a.new_value,
+                'timestamp': a.timestamp.isoformat()
+            })
+            
+        return Response(data)
+
         # Update Workflow Status
         active_wf = project.workflows.filter(status__in=['IN_PROGRESS', 'DRAFT']).first()
         if active_wf:
@@ -2102,3 +2156,15 @@ class ActivityLogAPIView(APIView):
                 'date': timezone.localtime(log.created_at).strftime('%d.%m.%Y %H:%M')
             })
         return Response(data)
+
+from apps.core.utils.tru_cluster import cluster_tru_items
+
+class TRUClusterAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        items = request.data.get('items', [])
+        threshold = request.data.get('threshold', 75.0)
+        
+        clusters = cluster_tru_items(items, threshold=threshold)
+        return Response({'clusters': clusters})

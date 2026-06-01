@@ -18,3 +18,4 @@ drf-spectacular
 django-cors-headers
 faker
 scikit-learn
+rapidfuzz

@@ -13,6 +13,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { projectService, userService } from '../services/api';
 import { Loader2, ArrowLeft, Star, Plus, Trash2, Edit, Save, Settings } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmationModal } from '../components/common/ConfirmationModal';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -64,12 +65,29 @@ const ProjectDetail: React.FC = () => {
   const navigate = useNavigate();
   const onBack = () => navigate('/registry');
   const [activeTab, setActiveTab] = useState('info');
+  const [audits, setAudits] = useState<any[]>([]);
   const [project, setProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [commentText, setCommentText] = useState('');
 
   // Editing Passport States
+  const [isDeleting, setIsDeleting] = useState(false);
+  
+  // Modal State
+  const [modalConfig, setModalConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    action: () => void;
+    variant?: 'primary' | 'danger' | 'warning';
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    action: () => {},
+    variant: 'primary'
+  });
   const [isEditingInfo, setIsEditingInfo] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
@@ -160,25 +178,39 @@ const ProjectDetail: React.FC = () => {
   };
 
   const handleDeleteProject = async () => {
-    if (!window.confirm('Вы уверены, что хотите безвозвратно удалить этот черновик проекта?')) return;
-    try {
-      await projectService.delete(project.id);
-      navigate('/registry');
-    } catch (error) {
-      console.error(error);
-      alert('Ошибка при удалении черновика');
-    }
+    setModalConfig({
+      isOpen: true,
+      title: 'Удаление проекта',
+      message: 'Вы уверены, что хотите безвозвратно удалить этот черновик проекта?',
+      variant: 'danger',
+      action: async () => {
+        try {
+          await projectService.delete(project.id);
+          navigate('/registry');
+        } catch (error) {
+          console.error(error);
+          alert('Ошибка при удалении черновика');
+        }
+      }
+    });
   };
 
   const handleReturnRevision = async () => {
-    if (!window.confirm('Вы уверены, что хотите вернуть проект на доработку?')) return;
-    try {
-      await projectService.returnRevision(project.id);
-      window.location.reload();
-    } catch (error) {
-      console.error(error);
-      alert('Ошибка при возврате на доработку');
-    }
+    setModalConfig({
+      isOpen: true,
+      title: 'Возврат на доработку',
+      message: 'Вы уверены, что хотите вернуть проект на доработку?',
+      variant: 'warning',
+      action: async () => {
+        try {
+          await projectService.returnRevision(project.id);
+          window.location.reload();
+        } catch (error) {
+          console.error(error);
+          alert('Ошибка при возврате на доработку');
+        }
+      }
+    });
   };
 
   const handleApprove = async () => {
@@ -199,14 +231,22 @@ const ProjectDetail: React.FC = () => {
       alert('Невозможно отправить проект на согласование, так как для него не настроен маршрут согласования. Пожалуйста, настройте маршрут.');
       return;
     }
-    if (!window.confirm('Вы уверены, что хотите отправить проект на согласование?')) return;
-    try {
-      await projectService.startApproval(project.id);
-      window.location.reload();
-    } catch (error: any) {
-      console.error(error);
-      alert(error.response?.data?.detail || 'Ошибка при отправке на согласование');
-    }
+    
+    setModalConfig({
+      isOpen: true,
+      title: 'Отправка на согласование',
+      message: 'Вы уверены, что хотите отправить этот проект на согласование? Он будет заблокирован для редактирования на время рассмотрения.',
+      variant: 'primary',
+      action: async () => {
+        try {
+          await projectService.startApproval(project.id);
+          window.location.reload();
+        } catch (error: any) {
+          console.error(error);
+          alert(error.response?.data?.detail || 'Ошибка при отправке на согласование');
+        }
+      }
+    });
   };
 
   const handleSendComment = async () => {
@@ -246,6 +286,8 @@ const ProjectDetail: React.FC = () => {
         .then(res => {
           setProject(res.data);
           setLoading(false);
+          // Fetch audits
+          projectService.getAudits(id).then(aRes => setAudits(aRes.data)).catch(console.error);
         })
         .catch(err => {
           console.error(err);
@@ -280,10 +322,19 @@ const ProjectDetail: React.FC = () => {
     { id: 'offers', name: 'Коммерческие предложения' },
     { id: 'payments', name: 'Условия оплаты' },
     { id: 'docs', name: 'Документы' },
+    { id: 'audit', name: 'Глубокий аудит' },
   ];
 
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-500">
+      <ConfirmationModal
+        isOpen={modalConfig.isOpen}
+        title={modalConfig.title}
+        message={modalConfig.message}
+        variant={modalConfig.variant}
+        onConfirm={modalConfig.action}
+        onCancel={() => setModalConfig({ ...modalConfig, isOpen: false })}
+      />
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -655,6 +706,48 @@ const ProjectDetail: React.FC = () => {
               ) : (
                 <p className="text-slate-400 text-xs italic">Файлы не прикреплены.</p>
               )}
+            </div>
+          )}
+
+          {activeTab === 'audit' && (
+            <div className="card p-6 shadow-sm border border-slate-100 animate-in fade-in duration-300">
+              <h3 className="font-black text-lg text-enterprise-text-primary mb-6 flex items-center gap-3">
+                <Database className="w-5 h-5 text-blue-600" />
+                Журнал аудита изменений
+              </h3>
+              
+              <div className="overflow-hidden rounded-2xl border border-slate-100">
+                <table className="enterprise-table text-xs">
+                  <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-100">
+                    <tr>
+                      <th className="text-left py-4 pl-6">Дата и время</th>
+                      <th className="text-left">Пользователь</th>
+                      <th className="text-left">Таблица / Строка</th>
+                      <th className="text-left">Поле</th>
+                      <th className="text-left">Было</th>
+                      <th className="text-left pr-6">Стало</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {audits.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-slate-400 font-medium">Нет записей об изменениях</td>
+                      </tr>
+                    ) : (
+                      audits.map((a: any) => (
+                        <tr key={a.id} className="border-b border-slate-50 hover:bg-slate-50 transition-colors">
+                          <td className="py-3 pl-6 font-medium text-slate-600">{new Date(a.timestamp).toLocaleString('ru-RU')}</td>
+                          <td className="font-bold text-enterprise-navy">{a.user}</td>
+                          <td className="text-slate-500">{a.table_name} (ID: {a.row_id})</td>
+                          <td className="font-mono text-[10px] text-blue-600 bg-blue-50 px-2 py-1 rounded inline-block mt-2">{a.column_name}</td>
+                          <td className="text-rose-500 line-through">{a.old_value}</td>
+                          <td className="text-emerald-600 font-bold pr-6">{a.new_value}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

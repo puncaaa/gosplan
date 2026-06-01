@@ -144,6 +144,11 @@ const TruPage: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
+  // Clustering
+  const [clusters, setClusters] = useState<any[]>([]);
+  const [isClustering, setIsClustering] = useState(false);
+  const [showDuplicates, setShowDuplicates] = useState(false);
+
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
@@ -262,6 +267,22 @@ const TruPage: React.FC = () => {
     setDeleteConfirmId(null);
   };
 
+  const handleRunClustering = async () => {
+    try {
+      setIsClustering(true);
+      const { api } = await import('../services/api');
+      const res = await api.post('/core/api/tru/cluster/', { items: truItems, threshold: 85.0 });
+      setClusters(res.data.clusters);
+      setShowDuplicates(true);
+      triggerToast('Анализ дубликатов завершен');
+    } catch (e) {
+      console.error(e);
+      triggerToast('Ошибка при анализе дубликатов');
+    } finally {
+      setIsClustering(false);
+    }
+  };
+
   // Reset pagination on search
   useEffect(() => {
     setCurrentPage(1);
@@ -329,12 +350,22 @@ const TruPage: React.FC = () => {
           <h1 className="text-2xl font-black text-enterprise-navy uppercase tracking-tight">Единый справочник ТРУ</h1>
           <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">Номенклатурный реестр товаров, работ и услуг группы Самрук-Казына</p>
         </div>
-        <button 
-          onClick={openCreateModal}
-          className="btn-primary flex items-center gap-2 px-6 shadow-lg shadow-blue-900/10"
-        >
-          <Plus className="w-4 h-4" /> Добавить позицию
-        </button>
+        <div className="flex gap-2">
+           <button 
+             onClick={handleRunClustering}
+             disabled={isClustering}
+             className="btn-secondary flex items-center gap-2 px-6 bg-slate-50 border-slate-200 shadow-sm"
+           >
+             {isClustering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4 text-blue-500" />}
+             Анализ дубликатов
+           </button>
+           <button 
+             onClick={openCreateModal}
+             className="btn-primary flex items-center gap-2 px-6 shadow-lg shadow-blue-900/10"
+           >
+             <Plus className="w-4 h-4" /> Добавить позицию
+           </button>
+        </div>
       </div>
 
       {/* Quick Stats Grid */}
@@ -417,6 +448,39 @@ const TruPage: React.FC = () => {
           <Filter className="w-3.5 h-3.5 absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
         </div>
       </div>
+
+      {/* Duplicate Analysis View */}
+      {showDuplicates && clusters.length > 0 && (
+        <div className="card p-6 bg-amber-50 border-amber-200">
+          <div className="flex justify-between items-center mb-6">
+             <div>
+                <h3 className="font-black text-amber-600 uppercase tracking-widest text-sm flex items-center gap-2"><ShieldAlert className="w-4 h-4"/> Найдены дубликаты</h3>
+                <p className="text-xs text-amber-600/70 mt-1 font-bold">Система кластеризации обнаружила {clusters.length} групп(у) со схожими наименованиями.</p>
+             </div>
+             <button onClick={() => setShowDuplicates(false)} className="text-amber-500 hover:text-amber-700 font-bold text-xs p-2 uppercase tracking-widest">Скрыть анализ</button>
+          </div>
+          <div className="space-y-4">
+             {clusters.map(cluster => (
+               <div key={cluster.id} className="bg-white rounded-xl border border-amber-100 p-4 shadow-sm">
+                  <p className="text-[10px] uppercase font-black tracking-widest text-slate-400 mb-2">Группа: <span className="text-enterprise-navy">{cluster.representative_name}</span></p>
+                  <table className="w-full text-xs">
+                     <tbody>
+                       {cluster.items.map((item: any) => (
+                         <tr key={item.id} className="border-b border-slate-50 last:border-0">
+                            <td className="py-2 text-blue-600 font-mono font-bold w-48">{item.code}</td>
+                            <td className="py-2 font-bold text-slate-700">{item.name}</td>
+                            <td className="py-2 text-right">
+                               <button onClick={() => handleDeleteTru(item.id)} className="text-xs text-rose-500 hover:text-rose-700 uppercase font-black tracking-widest">Удалить дубликат</button>
+                            </td>
+                         </tr>
+                       ))}
+                     </tbody>
+                  </table>
+               </div>
+             ))}
+          </div>
+        </div>
+      )}
 
       {/* Catalog Table */}
       <div className="card overflow-hidden">

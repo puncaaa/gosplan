@@ -67,8 +67,9 @@ const MENU_ITEMS = [
     { id: 'ref-tru', name: 'ТРУ', icon: Database, path: '/tru', perm: 'dict_view' },
   ]},
   { group: 'АДМИНИСТРИРОВАНИЕ', items: [
-    { id: 'adm-users', name: 'Пользователи', icon: Users, path: '/admin/users', perm: 'admin_users' },
+    { id: 'adm-users', name: 'Пользователи', icon: Users, path: '/admin/users?tab=users', perm: 'admin_users' },
     { id: 'adm-roles', name: 'Роли и права', icon: ShieldCheck, path: '/admin/users?tab=roles', perm: 'admin_roles' },
+    { id: 'adm-notifications', name: 'Матрица уведомлений', icon: Settings, path: '/admin/users?tab=notifications', perm: 'admin_settings' },
     { id: 'adm-settings', name: 'Настройки', icon: Settings, path: '/admin/users?tab=settings', perm: 'admin_settings' },
   ]}
 ];
@@ -196,16 +197,18 @@ export const Sidebar: React.FC<SidebarProps> = () => {
             e.preventDefault();
             setIsResizing(true);
           }}
-          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 z-50 transition-colors"
-        />
+          className="absolute right-0 top-0 bottom-0 w-3 cursor-col-resize z-50 group flex items-center justify-center -mr-1.5"
+        >
+          <div className="w-1 h-full bg-blue-500/0 group-hover:bg-blue-500/50 active:bg-blue-500 transition-colors rounded-full" />
+        </div>
       )}
       {/* Logo Area */}
       <Link to="/dashboard" className="h-16 flex items-center px-4 border-b border-white/10 shrink-0 hover:bg-white/5 transition-colors cursor-pointer group">
-        <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-enterprise-navy shadow-sm">
-          <LayoutDashboard className="w-5 h-5 text-enterprise-navy" />
+        <div className="w-8 h-8 bg-enterprise-navy rounded-lg flex items-center justify-center text-white shadow-sm border border-white/20">
+          <LayoutDashboard className="w-5 h-5 text-white" />
         </div>
         {!collapsed && (
-          <span className="ml-3 font-bold text-white text-sm tracking-tight group-hover:text-blue-400 transition-colors">ИТ-БЮДЖЕТИРОВАНИЕ</span>
+          <span className="ml-3 font-black text-white text-lg tracking-tighter uppercase group-hover:text-blue-400 transition-colors">Gosplan</span>
         )}
       </Link>
 

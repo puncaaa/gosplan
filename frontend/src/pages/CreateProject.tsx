@@ -8,9 +8,10 @@ import {
   CreditCard, Loader2, RefreshCw
 } from 'lucide-react';
 import { useProject, BudgetItem, RiskItem, OfferItem, PaymentCondition } from '../context/ProjectContext';
-import { projectService, userService } from '../services/api';
+import { projectService, userService, companyService, budgetService } from '../services/api';
 import { cn } from '../lib/utils';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { TreeSelect } from '../components/common/TreeSelect';
 
 const STEPS = [
   { id: 1, name: 'Общая информация', sub: 'Основные данные о проекте' },
@@ -43,8 +44,10 @@ const CreateProject: React.FC = () => {
   const [errors, setErrors] = useState<string[]>([]);
   const [showErrors, setShowErrors] = useState(false);
   const [loadingProject, setLoadingProject] = useState(false);
+  const [companies, setCompanies] = useState<any[]>([]);
 
   React.useEffect(() => {
+    companyService.list().then(res => setCompanies(res.data)).catch(console.error);
     const params = new URLSearchParams(location.search);
     const editId = params.get('edit');
     if (editId) {
@@ -352,14 +355,12 @@ const Step1Identification: React.FC<{ onAddResult: () => void }> = ({ onAddResul
         <div className="grid grid-cols-6 gap-6 mb-8">
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase mb-3 tracking-widest">Компания <span className="text-rose-500">*</span></label>
-            <select 
+            <TreeSelect
+              options={companies}
               value={project.company}
-              onChange={(e) => setProject({ company: e.target.value })}
-              className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-enterprise-navy outline-none shadow-sm"
-            >
-              <option>ПК Энерго</option>
-              <option>Самрук-Казына</option>
-            </select>
+              onChange={(id, name) => setProject({ company: name })}
+              placeholder="Выберите компанию"
+            />
           </div>
           <div>
             <label className="block text-[10px] font-black text-slate-400 uppercase mb-3 tracking-widest">Год инициации <span className="text-rose-500">*</span></label>
@@ -722,6 +723,13 @@ const BudgetStructure = () => {
     setBudgetItems(budgetItems.filter(item => item.id !== id));
   };
 
+  const handleBlur = (id: string, field: string, value: any) => {
+    // Only send patch if it's an existing item (id is numeric)
+    if (!isNaN(Number(id))) {
+      budgetService.updateCell(id, field, value).catch(console.error);
+    }
+  };
+
   const handleExcelImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -881,6 +889,7 @@ const BudgetStructure = () => {
                       type="number"
                       value={item.quantity}
                       onChange={(e) => updateItem(item.id, { quantity: parseInt(e.target.value) || 0 })}
+                      onBlur={() => handleBlur(item.id, 'quantity', item.quantity)}
                       className="bg-transparent border-none font-black text-enterprise-navy outline-none w-16 text-center"
                     />
                   </td>
@@ -889,6 +898,7 @@ const BudgetStructure = () => {
                       type="number"
                       value={item.price}
                       onChange={(e) => updateItem(item.id, { price: parseFloat(e.target.value) || 0 })}
+                      onBlur={() => handleBlur(item.id, 'total_amount', item.price * item.quantity)}
                       className="bg-transparent border-none font-black text-enterprise-navy outline-none w-32 text-right"
                     />
                   </td>

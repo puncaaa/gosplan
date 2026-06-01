@@ -165,32 +165,47 @@ from django.http import JsonResponse
 from .models import MonthlyAllocation
 from django.views import View
 
-class BudgetCellUpdateView(LoginRequiredMixin, View):
-    def post(self, request, item_id):
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from apps.audit.models import CellAuditLog
+
+class BudgetCellUpdateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, item_id):
         item = get_object_or_404(BudgetItem, pk=item_id)
         if item.project.status != 'DRAFT':
-            return JsonResponse({'status': 'error', 'message': 'Project is locked'}, status=403)
+            return Response({'status': 'error', 'message': 'Project is locked'}, status=403)
             
-        month = request.POST.get('month')
-        amount = request.POST.get('amount', '0').replace(' ', '').replace(',', '.')
+        field = request.data.get('field')
+        value = request.data.get('value')
         
-        allocation, _ = MonthlyAllocation.objects.get_or_create(
-            budget_item=item,
-            year=2025,  # Default for this prototype
-            month=month
-        )
-        try:
-            allocation.amount_planned = float(amount)
-            allocation.save()
+        if not field:
+            return Response({'status': 'error', 'message': 'field is required'}, status=400)
             
-            # Recalculate total_amount for the item
-            total = item.monthly_allocations.aggregate(Sum('amount_planned'))['amount_planned__sum'] or 0
-            item.total_amount = total
+        old_value = getattr(item, field, None)
+        
+        try:
+            if field in ['total_amount']:
+                setattr(item, field, float(str(value).replace(' ', '').replace(',', '.')))
+            else:
+                setattr(item, field, value)
             item.save()
             
-            return JsonResponse({'status': 'success', 'new_total': float(total)})
-        except ValueError:
-            return JsonResponse({'status': 'error', 'message': 'Invalid number'}, status=400)
+            # Log the change
+            CellAuditLog.objects.create(
+                project=item.project,
+                user=request.user,
+                table_name='BudgetItem',
+                row_id=str(item.id),
+                column_name=field,
+                old_value=str(old_value),
+                new_value=str(value)
+            )
+            
+            return Response({'status': 'success'})
+        except Exception as e:
+            return Response({'status': 'error', 'message': str(e)}, status=400)
 
 
 class BudgetExecutionStatsAPIView(APIView):

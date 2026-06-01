@@ -82,6 +82,11 @@ const AdminUsersPage: React.FC = () => {
   const [toastMsg, setToastMsg] = useState('');
   const [showToast, setShowToast] = useState(false);
   
+  // Notification Matrix
+  const [notificationMatrix, setNotificationMatrix] = useState<any[]>([]);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const [savingNotifications, setSavingNotifications] = useState(false);
+  
   // Samruk-Kazyna Sync Simulation
   const [syncing, setSyncing] = useState(false);
   const [syncLogs, setSyncLogs] = useState<string[]>([]);
@@ -130,7 +135,41 @@ const AdminUsersPage: React.FC = () => {
 
   useEffect(() => {
     fetchUsers();
-  }, []);
+    if (currentTab === 'notifications') {
+       fetchNotificationMatrix();
+    }
+  }, [currentTab]);
+
+  const fetchNotificationMatrix = async () => {
+     try {
+        setLoadingNotifications(true);
+        const { api } = await import('../services/api');
+        const res = await api.get('/notifications/matrix/');
+        setNotificationMatrix(res.data);
+     } catch (e) {
+        console.error(e);
+     } finally {
+        setLoadingNotifications(false);
+     }
+  };
+
+  const handleToggleNotification = async (id: number, channel: 'in_app' | 'email' | 'telegram') => {
+     const matrix = notificationMatrix.find(m => m.id === id);
+     if (!matrix) return;
+     const newValue = !matrix[channel];
+     
+     // Optimistic update
+     setNotificationMatrix(prev => prev.map(m => m.id === id ? { ...m, [channel]: newValue } : m));
+     
+     try {
+        const { api } = await import('../services/api');
+        await api.patch(`/notifications/matrix/${id}/`, { [channel]: newValue });
+     } catch (e) {
+        console.error('Failed to update matrix', e);
+        // Revert
+        setNotificationMatrix(prev => prev.map(m => m.id === id ? { ...m, [channel]: !newValue } : m));
+     }
+  };
 
   // System toast notification helper
   const triggerToast = (msg: string) => {
@@ -408,11 +447,13 @@ const AdminUsersPage: React.FC = () => {
           <h1 className="text-2xl font-black text-enterprise-navy uppercase tracking-tight">
             {currentTab === 'users' && 'Управление пользователями'}
             {currentTab === 'roles' && 'Матрица полномочий'}
+            {currentTab === 'notifications' && 'Матрица уведомлений'}
             {currentTab === 'settings' && 'Системные настройки'}
           </h1>
           <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">
             {currentTab === 'users' && 'Администрирование учетных записей и ролевой модели'}
             {currentTab === 'roles' && 'Настройка доступов и ограничений ролевой модели системы'}
+            {currentTab === 'notifications' && 'Настройка каналов доставки уведомлений'}
             {currentTab === 'settings' && 'Управление глобальными параметрами ИТ-бюджетирования и интеграциями'}
           </p>
         </div>
@@ -777,6 +818,61 @@ const AdminUsersPage: React.FC = () => {
               {savingMatrix ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
               <span>Сохранить матрицу прав</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* NOTIFICATIONS MATRIX TAB */}
+      {currentTab === 'notifications' && (
+        <div className="card overflow-hidden">
+          <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+            <div>
+              <h3 className="font-black text-sm text-enterprise-navy uppercase tracking-tight">Матрица уведомлений</h3>
+              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">Настройка каналов получения уведомлений для каждой роли</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            {loadingNotifications ? (
+               <div className="p-12 flex justify-center"><Loader2 className="w-8 h-8 text-blue-600 animate-spin" /></div>
+            ) : (
+               <table className="enterprise-table">
+                 <thead>
+                   <tr>
+                     <th className="w-2/5">Событие</th>
+                     <th className="w-1/5 text-center">Роль</th>
+                     <th className="w-1/5 text-center">In-App (Система)</th>
+                     <th className="w-1/5 text-center">Email</th>
+                     <th className="w-1/5 text-center">Telegram</th>
+                   </tr>
+                 </thead>
+                 <tbody>
+                   {notificationMatrix.map((m) => (
+                      <tr key={m.id} className="hover:bg-slate-50/50 transition-colors">
+                        <td className="py-3 px-4">
+                           <p className="text-xs font-bold text-enterprise-navy">{m.event_display}</p>
+                           <p className="text-[9px] text-slate-400 uppercase tracking-widest font-mono mt-0.5">{m.event}</p>
+                        </td>
+                        <td className="text-center font-bold text-xs text-slate-600">{m.role_display}</td>
+                        <td className="text-center">
+                          <button onClick={() => handleToggleNotification(m.id, 'in_app')} className="p-2">
+                             {m.in_app ? <ToggleRight className="w-8 h-8 text-blue-600" /> : <ToggleLeft className="w-8 h-8 text-slate-300" />}
+                          </button>
+                        </td>
+                        <td className="text-center">
+                          <button onClick={() => handleToggleNotification(m.id, 'email')} className="p-2">
+                             {m.email ? <ToggleRight className="w-8 h-8 text-blue-600" /> : <ToggleLeft className="w-8 h-8 text-slate-300" />}
+                          </button>
+                        </td>
+                        <td className="text-center">
+                          <button onClick={() => handleToggleNotification(m.id, 'telegram')} className="p-2">
+                             {m.telegram ? <ToggleRight className="w-8 h-8 text-blue-600" /> : <ToggleLeft className="w-8 h-8 text-slate-300" />}
+                          </button>
+                        </td>
+                      </tr>
+                   ))}
+                 </tbody>
+               </table>
+            )}
           </div>
         </div>
       )}

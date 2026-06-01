@@ -35,6 +35,7 @@ export const projectService = {
   create: (data: any) => api.post('core/projects/', data),
   createFull: (data: any) => api.post('core/projects/create_full/', data),
   get: (id: string) => api.get(`core/projects/${id}/`),
+  getAudits: (id: string) => api.get(`core/projects/${id}/audits/`),
   list: () => api.get('core/projects/'),
   update: (id: string, data: any) => api.patch(`core/projects/${id}/update/`, data),
   delete: (id: string) => api.delete(`core/projects/${id}/`),
@@ -57,6 +58,7 @@ export const userService = {
 export const budgetService = {
   addItems: (projectId: string, items: any[]) => api.post(`/budget/items/bulk_create/`, { project: projectId, items }),
   getBudget: (projectId: string) => api.get(`/budget/items/?project=${projectId}`),
+  updateCell: (itemId: string | number, field: string, value: any) => api.patch(`/budget/item/cell-update/${itemId}/`, { field, value }),
   getStats: () => api.get('/budget/stats/'),
   getFacts: () => api.get('/budget/facts/'),
   createFact: (data: any) => api.post('/budget/facts/', data),

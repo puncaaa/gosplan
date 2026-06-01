@@ -14,6 +14,7 @@ urlpatterns = [
     path('api/v1/consolidation/', include('apps.consolidation.urls')),
     path('api/v1/initiatives/', include('apps.initiatives.urls')),
     path('api/v1/governance-monitoring/', include('apps.governance_monitoring.urls')),
+    path('api/v1/notifications/', include('apps.notifications.urls')),
     
     # Documentation
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),

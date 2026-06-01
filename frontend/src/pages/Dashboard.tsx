@@ -305,7 +305,7 @@ const Dashboard: React.FC = () => {
             className="text-[10px] font-black text-blue-600 uppercase flex items-center gap-1 hover:gap-2 transition-all"
             onClick={() => navigate('/registry')}
           >
-            Все документы <ChevronRight className="w-3 h-3" />
+            Реестр проектов <ChevronRight className="w-3 h-3" />
           </button>
         </div>
         <div className="overflow-x-auto">
