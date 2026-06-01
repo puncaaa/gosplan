@@ -276,11 +276,14 @@ class DashboardStatsAPIView(APIView):
             except:
                 name = doc.title or "Документ"
             docs_data.append({
+                'id': doc.id,
                 'name': name,
                 'type': 'Документ',
                 'project': doc.project.unique_code if doc.project else "---",
+                'project_id': doc.project.id if doc.project else None,
                 'date': timezone.localtime(doc.uploaded_at).strftime('%d.%m.%Y %H:%M'),
-                'author': doc.uploaded_by.get_full_name() if doc.uploaded_by else 'Система'
+                'author': doc.uploaded_by.get_full_name() if doc.uploaded_by else 'Система',
+                'url': request.build_absolute_uri(doc.file.url) if doc.file else None
             })
 
         return Response({
@@ -1668,7 +1671,7 @@ class ProjectDetailAPIView(APIView):
             })
 
         # Serialize Workflow Steps
-        active_wf = project.workflows.filter(status__in=['IN_PROGRESS', 'DRAFT']).first()
+        active_wf = project.workflows.order_by('-created_at').first()
         if active_wf:
             for assignment in active_wf.assignments.all().order_by('step__order'):
                 if assignment.status == 'COMPLETED':
@@ -1730,22 +1733,44 @@ class CalendarEventsAPIView(APIView):
             
             # 2. System Assignments
             from apps.workflow.models import WorkflowStepAssignment
+            from django.utils import timezone
+            
             assignments = WorkflowStepAssignment.objects.filter(
                 assignee=request.user
             ).select_related('workflow__project', 'step')
             
+            today_date = timezone.now().date()
+            
             for assignee in assignments:
                 try:
-                    date_str = assignee.assigned_at.strftime('%Y-%m-%d') if assignee.assigned_at else None
-                    if date_str:
-                        events.append({
-                            'id': f"sys-{assignee.id}",
-                            'title': f"📝 Согласование: {assignee.step.name}",
-                            'date': date_str,
-                            'type': 'meeting',
-                            'project': assignee.workflow.project.title,
-                            'project_id': assignee.workflow.project.id
-                        })
+                    # Determine target date
+                    # Prefer deadline, otherwise fallback to assigned_at
+                    target_dt = assignee.workflow.deadline if assignee.workflow.deadline else assignee.assigned_at
+                    if not target_dt:
+                        continue
+                        
+                    date_obj = target_dt.date() if hasattr(target_dt, 'date') else target_dt
+                    
+                    is_active = assignee.status in ['PENDING', 'IN_PROGRESS']
+                    
+                    if is_active and date_obj < today_date:
+                        # Overdue task - force it to today so user sees it in current month
+                        date_str = today_date.strftime('%Y-%m-%d')
+                        title = f"⚠️ Просрочено: согласовать ({assignee.workflow.project.title})"
+                        ev_type = 'deadline'
+                    else:
+                        date_str = date_obj.strftime('%Y-%m-%d')
+                        title = f"📝 Согласовать ({assignee.workflow.project.title})"
+                        ev_type = 'meeting'
+                        
+                    events.append({
+                        'id': f"sys-{assignee.id}",
+                        'title': title,
+                        'date': date_str,
+                        'type': ev_type,
+                        'project': assignee.workflow.project.title,
+                        'project_id': assignee.workflow.project.id
+                    })
                 except Exception as e:
                     print(f"Error parsing assignment calendar info {assignee.id}: {e}")
 
@@ -2058,5 +2083,22 @@ class MyApprovalsAPIView(APIView):
                 'project_status': a.workflow.project.status,
                 'priority': a.workflow.project.priority,
                 'total_budget': float(a.workflow.project.total_budget)
+            })
+        return Response(data)
+
+class ActivityLogAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    def get(self, request):
+        logs = ActivityLog.objects.select_related('project', 'user').order_by('-created_at')[:50]
+        data = []
+        for log in logs:
+            data.append({
+                'id': log.id,
+                'action': log.action,
+                'details': log.details,
+                'user': (log.user.get_full_name() or log.user.email) if log.user else 'Система',
+                'project': log.project.title if log.project else None,
+                'project_id': log.project.id if log.project else None,
+                'date': timezone.localtime(log.created_at).strftime('%d.%m.%Y %H:%M')
             })
         return Response(data)

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { 
   Search, Filter, Plus, Upload, Download, 
-  MoreVertical, ChevronLeft, ChevronRight, X, Loader2, GitCompare, Trash2, Star
+  MoreVertical, ChevronLeft, ChevronRight, X, Loader2, GitCompare, Trash2, Star, Activity, User, Folder
 } from 'lucide-react';
 import { projectService } from '../services/api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -49,13 +49,17 @@ const ProjectRegistry: React.FC = () => {
   const [importStatus, setImportStatus] = useState<'idle' | 'uploading' | 'parsing' | 'saving' | 'success' | 'error'>('idle');
   const [statusText, setStatusText] = useState('');
 
+  const [activityLogs, setActivityLogs] = useState<any[]>([]);
+
   const fetchProjects = async () => {
     try {
       setLoading(true);
       const response = await projectService.list();
       setProjects(response.data);
+      const logs = await projectService.getActivityLog();
+      setActivityLogs(logs.data);
     } catch (error) {
-      console.error('Failed to fetch projects:', error);
+      console.error('Failed to fetch data:', error);
     } finally {
       setLoading(false);
     }
@@ -125,6 +129,8 @@ const ProjectRegistry: React.FC = () => {
     { name: 'История изменений' },
   ];
 
+  const isHistoryTab = activeTab === 'История изменений';
+
   const filteredProjects = projects.filter(project => {
     const matchesSearch = 
       project.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -140,11 +146,22 @@ const ProjectRegistry: React.FC = () => {
     return matchesSearch && matchesTab;
   });
 
-  const totalItems = filteredProjects.length;
+  const filteredActivityLogs = activityLogs.filter(log => {
+    if (!searchQuery) return true;
+    const q = searchQuery.toLowerCase();
+    return (log.action?.toLowerCase().includes(q) || 
+            log.details?.toLowerCase().includes(q) ||
+            log.project?.toLowerCase().includes(q) ||
+            log.user?.toLowerCase().includes(q));
+  });
+
+  const totalItems = isHistoryTab ? filteredActivityLogs.length : filteredProjects.length;
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+  
   const paginatedProjects = filteredProjects.slice(startIndex, endIndex);
+  const paginatedActivityLogs = filteredActivityLogs.slice(startIndex, endIndex);
 
   const groupedProjects = paginatedProjects.reduce((acc, p) => {
     const company = p.company_name || 'Самрук-Казына';
@@ -255,6 +272,47 @@ const ProjectRegistry: React.FC = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
+            {activeTab === 'История изменений' ? (
+              <div className="p-6">
+                {paginatedActivityLogs.length > 0 ? (
+                  <div className="space-y-4">
+                    {paginatedActivityLogs.map((log: any) => (
+                      <div key={log.id} className="flex items-start gap-4 p-4 rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md transition-all">
+                        <div className="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+                          <Activity className="w-5 h-5" />
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-bold text-enterprise-navy">{log.action}</h4>
+                            <span className="text-xs font-black text-slate-400 uppercase tracking-widest">{log.date}</span>
+                          </div>
+                          {log.details && <p className="text-sm text-slate-500 mt-1">{log.details}</p>}
+                          <div className="flex items-center gap-4 mt-3">
+                            <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+                              <User className="w-3.5 h-3.5 text-slate-400" />
+                              {log.user}
+                            </div>
+                            {log.project && (
+                              <div className="flex items-center gap-1.5 text-xs text-blue-600 font-medium cursor-pointer hover:underline" onClick={() => navigate(`/projects/${log.project_id}`)}>
+                                <Folder className="w-3.5 h-3.5 text-blue-500" />
+                                {log.project}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-20 text-center">
+                    <div className="flex flex-col items-center gap-3 opacity-20">
+                      <X className="w-12 h-12" />
+                      <p className="text-xs font-black uppercase tracking-widest text-slate-500">История пуста</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
             <table className="enterprise-table">
               <thead>
                 <tr>
@@ -360,15 +418,16 @@ const ProjectRegistry: React.FC = () => {
                 )}
               </tbody>
             </table>
+            )}
           </div>
         )}
 
         {/* Footer / Pagination */}
-        {!loading && projects.length > 0 && (
+        {!loading && (projects.length > 0 || activityLogs.length > 0) && (
           <div className="px-6 py-4 bg-slate-50/50 border-t border-enterprise-border flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
               <div>
-                Показано <span className="text-enterprise-navy font-black">{totalItems > 0 ? startIndex + 1 : 0} - {endIndex}</span> из <span className="text-enterprise-navy font-black">{totalItems}</span> проектов
+                Показано <span className="text-enterprise-navy font-black">{totalItems > 0 ? startIndex + 1 : 0} - {endIndex}</span> из <span className="text-enterprise-navy font-black">{totalItems}</span> записей
               </div>
               <div className="w-px h-4 bg-slate-200 hidden sm:block" />
               <div className="flex items-center gap-2">

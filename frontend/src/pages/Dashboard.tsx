@@ -301,7 +301,10 @@ const Dashboard: React.FC = () => {
       <section className="card">
         <div className="px-6 py-5 border-b border-enterprise-border flex items-center justify-between bg-slate-50/50">
           <h3 className="text-xs font-black text-enterprise-navy uppercase tracking-widest">Последние документы</h3>
-          <button className="text-[10px] font-black text-blue-600 uppercase flex items-center gap-1 hover:gap-2 transition-all">
+          <button 
+            className="text-[10px] font-black text-blue-600 uppercase flex items-center gap-1 hover:gap-2 transition-all"
+            onClick={() => navigate('/registry')}
+          >
             Все документы <ChevronRight className="w-3 h-3" />
           </button>
         </div>
@@ -319,7 +322,11 @@ const Dashboard: React.FC = () => {
             </thead>
             <tbody>
               {data?.recent_docs?.map((doc: any, i: number) => (
-                <tr key={i} className="hover:bg-slate-50/50 transition-colors">
+                <tr 
+                  key={i} 
+                  className="hover:bg-slate-50/50 transition-colors cursor-pointer"
+                  onClick={() => doc.project_id && navigate(`/projects/${doc.project_id}`)}
+                >
                   <td className="font-bold text-enterprise-navy">
                     <div className="flex items-center gap-3">
                        <FileText className="w-4 h-4 text-blue-600" />
@@ -331,13 +338,26 @@ const Dashboard: React.FC = () => {
                        {doc.type}
                     </span>
                   </td>
-                  <td className="text-blue-600 font-black">{doc.project}</td>
+                  <td className="text-blue-600 font-black hover:underline">{doc.project}</td>
                   <td className="text-slate-500 font-medium">{doc.date}</td>
                   <td className="font-bold text-enterprise-navy">{doc.author}</td>
                   <td>
                     <div className="flex items-center gap-2">
-                       <button className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Download className="w-4 h-4" /></button>
-                       <button className="p-1 text-slate-300 hover:text-blue-600"><MoreVertical className="w-4 h-4" /></button>
+                       {doc.url && (
+                         <button 
+                           className="p-1 text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                           onClick={(e) => {
+                             e.stopPropagation();
+                             window.open(doc.url, '_blank');
+                           }}
+                           title="Скачать документ"
+                         >
+                           <Download className="w-4 h-4" />
+                         </button>
+                       )}
+                       <button className="p-1 text-slate-300 hover:text-blue-600" onClick={(e) => e.stopPropagation()}>
+                         <MoreVertical className="w-4 h-4" />
+                       </button>
                     </div>
                   </td>
                 </tr>

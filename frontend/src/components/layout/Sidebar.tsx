@@ -3,7 +3,7 @@ import {
   Home, Briefcase, FileCheck, ClipboardList, BarChart2, 
   Settings, Users, ChevronLeft, ChevronRight, Bell, 
   Bookmark, Calendar, LayoutGrid, FileText, Database, ShieldCheck,
-  Activity, Wallet
+  Activity, Wallet, LayoutDashboard
 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -84,6 +84,8 @@ export const Sidebar: React.FC<SidebarProps> = () => {
   const location = useLocation();
   const [notificationCount, setNotificationCount] = useState(0);
   const [permissionsTrigger, setPermissionsTrigger] = useState(0);
+  const [sidebarWidth, setSidebarWidth] = useState(256);
+  const [isResizing, setIsResizing] = useState(false);
 
   useEffect(() => {
     const handlePermsUpdate = () => {
@@ -94,6 +96,31 @@ export const Sidebar: React.FC<SidebarProps> = () => {
       window.removeEventListener('permissions-updated', handlePermsUpdate);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isResizing) return;
+    
+    const handleMouseMove = (e: MouseEvent) => {
+      let newWidth = e.clientX;
+      if (newWidth < 200) newWidth = 200;
+      if (newWidth > 600) newWidth = 600;
+      setSidebarWidth(newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    document.body.style.userSelect = 'none';
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+      document.body.style.userSelect = '';
+    };
+  }, [isResizing]);
 
   const checkActive = (itemPath: string) => {
     // If it's a URL with query params
@@ -154,13 +181,29 @@ export const Sidebar: React.FC<SidebarProps> = () => {
   }, [location.pathname]);
 
   return (
-    <aside className={cn(
-      "bg-enterprise-navy transition-all duration-300 flex flex-col h-screen text-slate-300 overflow-y-auto shrink-0",
-      collapsed ? "w-16" : "w-64"
-    )}>
+    <aside 
+      className={cn(
+        "bg-enterprise-navy flex flex-col h-screen text-slate-300 overflow-y-auto shrink-0 relative",
+        !isResizing && "transition-all duration-300",
+        collapsed && "w-16"
+      )}
+      style={{ width: collapsed ? undefined : sidebarWidth }}
+    >
+      {/* Resizer */}
+      {!collapsed && (
+        <div
+          onMouseDown={(e) => {
+            e.preventDefault();
+            setIsResizing(true);
+          }}
+          className="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-blue-500/50 active:bg-blue-500 z-50 transition-colors"
+        />
+      )}
       {/* Logo Area */}
       <Link to="/dashboard" className="h-16 flex items-center px-4 border-b border-white/10 shrink-0 hover:bg-white/5 transition-colors cursor-pointer group">
-        <div className="w-8 h-8 bg-white rounded flex items-center justify-center text-enterprise-navy font-black">ИТ</div>
+        <div className="w-8 h-8 bg-white rounded-lg flex items-center justify-center text-enterprise-navy shadow-sm">
+          <LayoutDashboard className="w-5 h-5 text-enterprise-navy" />
+        </div>
         {!collapsed && (
           <span className="ml-3 font-bold text-white text-sm tracking-tight group-hover:text-blue-400 transition-colors">ИТ-БЮДЖЕТИРОВАНИЕ</span>
         )}

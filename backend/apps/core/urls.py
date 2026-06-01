@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import ProjectWorkspaceView, ProjectUpdateView, ProjectListView, ProjectPrintView, ProjectDocumentUploadView, RiskListView, ProjectCreateView, ProjectSubscriberCreateView, ProjectCompareView, ProjectApprovalListView, ProjectVersionCreateView, ProjectTransitionView, GlobalSearchView, NotificationListView, CommentCreateView, ProjectRiskCreateView, ProjectKPICreateView, ProjectFullCreateAPIView, DashboardStatsAPIView, UserListAPIView, UserDetailAPIView, MyTasksAPIView, TaskDetailAPIView, CalendarEventsAPIView, ProjectListAPIView, ProjectDetailAPIView, ProjectUpdateAPIView, ProjectReturnRevisionAPIView, ProjectStartApprovalAPIView, NotificationDetailAPIView, NotificationClearAPIView, ProjectApproveStepAPIView, MyApprovalsAPIView
+from .views import ProjectWorkspaceView, ProjectUpdateView, ProjectListView, ProjectPrintView, ProjectDocumentUploadView, RiskListView, ProjectCreateView, ProjectSubscriberCreateView, ProjectCompareView, ProjectApprovalListView, ProjectVersionCreateView, ProjectTransitionView, GlobalSearchView, NotificationListView, CommentCreateView, ProjectRiskCreateView, ProjectKPICreateView, ProjectFullCreateAPIView, DashboardStatsAPIView, UserListAPIView, UserDetailAPIView, MyTasksAPIView, TaskDetailAPIView, CalendarEventsAPIView, ProjectListAPIView, ProjectDetailAPIView, ProjectUpdateAPIView, ProjectReturnRevisionAPIView, ProjectStartApprovalAPIView, NotificationDetailAPIView, NotificationClearAPIView, ProjectApproveStepAPIView, MyApprovalsAPIView, ActivityLogAPIView
 
 urlpatterns = [
     path('users/', UserListAPIView.as_view(), name='user_list'),
@@ -21,6 +21,7 @@ urlpatterns = [
     path('api/tasks/<str:pk>/', TaskDetailAPIView.as_view(), name='task_detail'),
     path('api/my_approvals/', MyApprovalsAPIView.as_view(), name='my_approvals_api'),
     path('api/calendar/', CalendarEventsAPIView.as_view(), name='calendar_events'),
+    path('api/activity_log/', ActivityLogAPIView.as_view(), name='activity_log_api'),
     path('', ProjectListView.as_view(), name='project_list'),
     path('approvals/', ProjectApprovalListView.as_view(), name='project_approval_list'),
     path('compare/', ProjectCompareView.as_view(), name='project_compare'),
