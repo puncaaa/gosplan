@@ -1,0 +1,78 @@
+services:
+  db:
+    image: postgres:16-alpine
+    volumes:
+      - postgres_data:/var/lib/postgresql/data/
+    environment:
+      - POSTGRES_DB=gosplan
+      - POSTGRES_USER=gosplan_user
+      - POSTGRES_PASSWORD=gosplan_password
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gosplan_user -d gosplan"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend/Dockerfile
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./backend:/app
+      - ./backend/legacy_data.xlsx:/app/legacy_data.xlsx
+
+
+    environment:
+      - DEBUG=1
+      - DATABASE_URL=postgres://gosplan_user:gosplan_password@db:5432/gosplan
+      - REDIS_URL=redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: ../docker/backend/Dockerfile
+    command: celery -A config worker --loglevel=info
+    volumes:
+      - ./backend:/app
+      - ./backend/legacy_data.xlsx:/app/legacy_data.xlsx
+
+
+    environment:
+      - DATABASE_URL=postgres://gosplan_user:gosplan_password@db:5432/gosplan
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - web
+
+
+volumes:
+  postgres_data:

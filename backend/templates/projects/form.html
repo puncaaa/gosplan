@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block header_title %}{% if object %}Редактирование{% else %}Создание{% endif %} проекта{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card bg-dark text-white border-0 shadow-lg">
+                <div class="card-header bg-primary py-4 px-5">
+                    <h3 class="mb-0 fw-bold">{% if object %}Редактировать проект{% else %}Новый инвестиционный проект{% endif %}</h3>
+                    <p class="mb-0 opacity-75 small">Укажите основные параметры проекта для включения в портфель.</p>
+                </div>
+                
+                <div class="card-body p-5">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="mb-4">
+                            <label class="form-label text-secondary small text-uppercase fw-bold">Название проекта</label>
+                            {{ form.title }}
+                        </div>
+                        
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Уникальный код (ID)</label>
+                                {{ form.unique_code }}
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Дочерняя организация (ДЗО)</label>
+                                {{ form.subsidiary }}
+                            </div>
+                        </div>
+
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Бюджет (KZT)</label>
+                                {{ form.total_budget }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Дата начала</label>
+                                {{ form.start_date }}
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Дата завершения</label>
+                                {{ form.planned_finish_date }}
+                            </div>
+                        </div>
+
+                        <div class="mb-5">
+                            <label class="form-label text-secondary small text-uppercase fw-bold">Полное описание и цели</label>
+                            {{ form.full_description }}
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg fw-bold">Сохранить изменения</button>
+                            <a href="{% if object %}{% url 'project_detail' object.pk %}{% else %}{% url 'project_list' %}{% endif %}" class="btn btn-outline-secondary">Отмена</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

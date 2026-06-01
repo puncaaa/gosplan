@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block header_title %}Студия Администрирования | Конструктор Платформы{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row mb-5">
+        <div class="col-md-12">
+            <div class="p-5 rounded-4 shadow-lg text-white mb-4" style="background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d); border: 1px solid rgba(255,255,255,0.1);">
+                <h1 class="display-5 fw-bold mb-3">Добро пожаловать в Студию</h1>
+                <p class="lead mb-4 opacity-75">Настраивайте формы, рабочие процессы и бизнес-правила без написания кода.</p>
+                <div class="d-flex gap-3">
+                    <button class="btn btn-light px-4 py-2 fw-bold">Создать новую сущность</button>
+                    <button class="btn btn-outline-light px-4 py-2">Документация</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Реестр сущностей -->
+        <div class="col-md-4">
+            <div class="card bg-dark text-white border-0 shadow-sm h-100" style="background: rgba(33, 37, 41, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.05) !important;">
+                <div class="card-header bg-transparent border-secondary py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold">Реестр Метаданных</h5>
+                    <i class="bi bi-search text-secondary"></i>
+                </div>
+                <div class="list-group list-group-flush bg-transparent">
+                    {% for entity in entities %}
+                    <a href="{% url 'form_builder' entity.pk %}" class="list-group-item list-group-item-action bg-transparent border-secondary text-white p-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-bold">{{ entity.name }}</div>
+                            <small class="text-secondary">{{ entity.fields.count }} полей определено</small>
+                        </div>
+                        <i class="bi bi-chevron-right text-secondary"></i>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Модули дизайнера -->
+        <div class="col-md-8">
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <div class="card bg-dark text-white p-4 h-100 border-0 shadow-sm" style="background: rgba(45, 52, 54, 0.8); border: 1px solid rgba(255,255,255,0.05) !important;">
+                        <div class="icon-box mb-3 p-3 rounded-3 bg-primary bg-opacity-10 text-primary d-inline-block">
+                            <i class="bi bi-layout-text-window-reverse fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold">Конструктор Форм</h5>
+                        <p class="text-secondary small">Визуальный редактор динамических атрибутов проекта и пользовательских структур данных.</p>
+                        <a href="#" class="btn btn-sm btn-outline-primary mt-2">Открыть редактор</a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-dark text-white p-4 h-100 border-0 shadow-sm" style="background: rgba(45, 52, 54, 0.8); border: 1px solid rgba(255,255,255,0.05) !important;">
+                        <div class="icon-box mb-3 p-3 rounded-3 bg-success bg-opacity-10 text-success d-inline-block">
+                            <i class="bi bi-diagram-3 fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold">Дизайнер Процессов</h5>
+                        <p class="text-secondary small">Настройка матриц согласования, условий маршрутизации и правил эскалации.</p>
+                        <a href="{% url 'workflow_designer' %}" class="btn btn-sm btn-outline-success mt-2">Открыть дизайнер</a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-dark text-white p-4 h-100 border-0 shadow-sm" style="background: rgba(45, 52, 54, 0.8); border: 1px solid rgba(255,255,255,0.05) !important;">
+                        <div class="icon-box mb-3 p-3 rounded-3 bg-warning bg-opacity-10 text-warning d-inline-block">
+                            <i class="bi bi-gear-wide-connected fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold">Движок Правил</h5>
+                        <p class="text-secondary small">Определение правил автоматизации, логики валидации и уведомлений на основе порогов.</p>
+                        <a href="{% url 'rule_engine' %}" class="btn btn-sm btn-outline-warning mt-2">Открыть движок</a>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="card bg-dark text-white p-4 h-100 border-0 shadow-sm" style="background: rgba(45, 52, 54, 0.8); border: 1px solid rgba(255,255,255,0.05) !important;">
+                        <div class="icon-box mb-3 p-3 rounded-3 bg-info bg-opacity-10 text-info d-inline-block">
+                            <i class="bi bi-palette fs-3"></i>
+                        </div>
+                        <h5 class="fw-bold">Конструктор Дашбордов</h5>
+                        <p class="text-secondary small">Создание пользовательских KPI-карточек и виджетов графиков для мониторинга портфеля.</p>
+                        <a href="{% url 'dashboard_studio' %}" class="btn btn-sm btn-outline-info mt-2">Открыть конструктор</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .card { transition: all 0.3s ease; }
+    .card:hover { transform: translateY(-5px); border-color: rgba(255,255,255,0.2) !important; }
+</style>
+{% endblock %}

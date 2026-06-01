@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block header_title %}Управление Рисками Портфеля{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row g-4">
+        <!-- Heatmap Section -->
+        <div class="col-lg-7">
+            <div class="card bg-dark text-white border-0 shadow">
+                <div class="card-header bg-transparent border-secondary py-3">
+                    <h5 class="mb-0">Карта рисков инвестиций (Heatmap)</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="risk-matrix">
+                        <div class="row g-1 mb-1 text-center small text-secondary">
+                            <div class="col-1"></div>
+                            <div class="col">Очень низкая</div>
+                            <div class="col">Низкая</div>
+                            <div class="col">Средняя</div>
+                            <div class="col">Высокая</div>
+                            <div class="col">Критическая</div>
+                        </div>
+                        
+                        {% for impact_level in heatmap_matrix reversed %}
+                        <div class="row g-1 mb-1">
+                            <div class="col-1 text-end small text-secondary d-flex align-items-center justify-content-end">
+                                {{ forloop.revcounter }}
+                            </div>
+                            {% for count in impact_level %}
+                            <div class="col">
+                                <div class="risk-cell d-flex align-items-center justify-content-center fw-bold" 
+                                     style="background-color: {% if forloop.parentloop.revcounter >= 4 and forloop.counter >= 4 %}#dc3545{% elif forloop.parentloop.revcounter >= 3 and forloop.counter >= 3 %}#fd7e14{% elif forloop.parentloop.revcounter >= 2 and forloop.counter >= 2 %}#ffc107{% else %}#198754{% endif %}; opacity: {% if count > 0 %}1{% else %}0.15{% endif %}; height: 60px; border-radius: 4px;">
+                                    {% if count > 0 %}{{ count }}{% endif %}
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% endfor %}
+                        <div class="text-center mt-3 text-secondary small">ВЕРОЯТНОСТЬ &rarr;</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- High Risk Projects -->
+        <div class="col-lg-5">
+            <div class="card bg-dark text-white border-0 shadow">
+                <div class="card-header bg-transparent border-secondary py-3">
+                    <h5 class="mb-0">Критические риски</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="list-group list-group-flush">
+                        {% for risk in risks %}
+                        {% if risk.risk_score >= 16 %}
+                        <div class="list-group-item bg-transparent border-secondary text-white p-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="fw-bold">{{ risk.title }}</div>
+                                    <small class="text-secondary">{{ risk.project.unique_code }}</small>
+                                </div>
+                                <span class="badge bg-danger">{{ risk.risk_score }}</span>
+                            </div>
+                            <div class="small mt-2 text-secondary">{{ risk.description|truncatechars:100 }}</div>
+                        </div>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .risk-cell:hover { transform: scale(1.05); transition: transform 0.2s; cursor: pointer; }
+</style>
+{% endblock %}

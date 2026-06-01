@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block header_title %}Портфель инвестиционных проектов{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- FILTER SIDEBAR -->
+    <div class="col-md-3">
+        <div class="sk-card p-4">
+            <a href="{% url 'project_create' %}" class="sk-btn-primary w-100 mb-4 d-flex align-items-center justify-content-center text-decoration-none">
+                <i class="bi bi-plus-lg me-2"></i> НОВЫЙ ПРОЕКТ
+            </a>
+            
+            <div class="mb-4">
+                <h6 class="text-uppercase small fw-bold text-muted mb-3">Фильтрация</h6>
+                <div class="list-group list-group-flush border-top">
+                    <a href="?scope=all" class="list-group-item list-group-item-action py-3 px-0 border-bottom d-flex justify-content-between align-items-center {% if request.GET.scope != 'mine' %}fw-bold text-primary{% endif %}">
+                        <span><i class="bi bi-collection me-2"></i> Все проекты</span>
+                        <i class="bi bi-chevron-right small"></i>
+                    </a>
+                    <a href="?scope=mine" class="list-group-item list-group-item-action py-3 px-0 border-bottom d-flex justify-content-between align-items-center {% if request.GET.scope == 'mine' %}fw-bold text-primary{% endif %}">
+                        <span><i class="bi bi-person-check me-2"></i> Мои инициативы</span>
+                        <i class="bi bi-chevron-right small"></i>
+                    </a>
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <h6 class="text-uppercase small fw-bold text-muted mb-3">Статусы реализации</h6>
+                <div class="d-flex flex-column gap-2">
+                    {% for status_code, status_label in status_choices %}
+                    <a href="?status={{ status_code }}" class="text-decoration-none small d-flex justify-content-between align-items-center p-2 rounded hover-bg {% if request.GET.status == status_code %}bg-primary bg-opacity-10 text-primary fw-bold{% else %}text-muted{% endif %}">
+                        <span>{{ status_label }}</span>
+                        {% if request.GET.status == status_code %}<i class="bi bi-check-lg"></i>{% endif %}
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <a href="{% url 'project_list' %}" class="btn btn-link btn-sm text-muted p-0 text-decoration-none small mt-2">
+                <i class="bi bi-x-circle me-1"></i> Сбросить фильтры
+            </a>
+        </div>
+    </div>
+
+    <!-- MAIN REGISTRY TABLE -->
+    <div class="col-md-9">
+        <form action="{% url 'project_compare' %}" method="get" class="sk-card">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+                <div class="fw-bold text-uppercase" style="letter-spacing: 1px; font-size: 14px;">Реестр инициатив</div>
+                <button type="submit" class="btn btn-outline-dark btn-sm fw-bold px-3">
+                    <i class="bi bi-arrow-left-right me-1"></i> СРАВНИТЬ ВЫБРАННЫЕ
+                </button>
+            </div>
+            
+            <div class="sk-table-container">
+                <table class="sk-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px; background: #f8f9fa; border-right: 1px solid #eee;">
+                                <input type="checkbox" onclick="var cbs = document.getElementsByName('ids'); for(var i=0; i<cbs.length; i++) cbs[i].checked = this.checked;">
+                            </th>
+                            <th>Код проекта</th>
+                            <th>Наименование проекта</th>
+                            <th>Статус</th>
+                            <th class="text-end">Бюджет (KZT)</th>
+                            <th style="width: 60px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects %}
+                        <tr>
+                            <td class="text-center border-right"><input type="checkbox" name="ids" value="{{ project.id }}"></td>
+                            <td class="fw-bold">
+                                <a href="{% url 'project_detail' project.pk %}" class="sk-link-bright">
+                                    {{ project.unique_code }}
+                                </a>
+                            </td>
+                            <td>
+                                <div class="fw-bold">{{ project.title }}</div>
+                                <div class="text-muted small">{{ project.company.name }}</div>
+                            </td>
+                            <td>
+                                <span class="badge rounded-pill px-3 py-2 
+                                    {% if project.status == 'APPROVED' %}bg-success{% elif project.status == 'REJECTED' %}bg-danger{% elif project.status == 'IN_REVIEW' %}bg-warning text-dark{% else %}bg-secondary{% endif %} bg-opacity-10 text-dark border">
+                                    {{ project.get_status_display }}
+                                </span>
+                            </td>
+                            <td class="text-end fw-bold">{{ project.total_budget|intcomma }}</td>
+                            <td class="text-center">
+                                <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-primary rounded-circle" style="width: 32px; height: 32px; padding: 0;">
+                                    <i class="bi bi-arrow-right-short fs-4"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center py-5 text-muted">Проекты не найдены</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if is_paginated %}
+            <div class="p-3 border-top d-flex justify-content-between align-items-center bg-light bg-opacity-50">
+                <div class="small text-muted">Показано {{ page_obj.start_index }} - {{ page_obj.end_index }} из {{ paginator.count }}</div>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}">Назад</a></li>
+                        {% endif %}
+                        <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+                        {% if page_obj.has_next %}
+                        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}">Вперед</a></li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<style>
+.hover-bg:hover { background-color: rgba(0,0,0,0.03); }
+.bg-navy { background-color: var(--sk-navy); }
+.text-navy { color: var(--sk-navy); }
+</style>
+{% endblock %}

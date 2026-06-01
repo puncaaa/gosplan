@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-enterprise-bg text-enterprise-text-primary antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+  
+  input, select, textarea, option {
+    @apply text-enterprise-navy bg-white;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply px-4 py-2 bg-enterprise-blue text-white rounded-lg font-medium transition-all hover:bg-blue-600 active:scale-[0.98] flex items-center gap-2;
+  }
+  
+  .btn-secondary {
+    @apply px-4 py-2 bg-white border border-enterprise-border text-enterprise-text-primary rounded-lg font-medium transition-all hover:bg-slate-50 active:scale-[0.98] flex items-center gap-2;
+  }
+
+  .card {
+    @apply bg-white border border-enterprise-border rounded-xl shadow-sm overflow-hidden;
+  }
+
+  .enterprise-table {
+    @apply w-full text-left border-collapse;
+  }
+
+  .enterprise-table th {
+    @apply px-4 py-3 bg-slate-50/80 text-[10px] font-black uppercase tracking-widest text-enterprise-text-primary border-b border-enterprise-border;
+  }
+
+  .enterprise-table td {
+    @apply px-4 py-3 text-sm text-enterprise-text-primary border-b border-enterprise-border/50 transition-colors;
+  }
+
+  .enterprise-table tr:hover td {
+    @apply bg-slate-50/50;
+  }
+
+  .status-badge {
+    @apply px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-slate-800 rounded-full hover:bg-slate-700;
+}

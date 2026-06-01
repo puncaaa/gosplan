@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block header_title %}
+    {% if form.instance.pk %}Редактирование проекта: {{ form.instance.unique_code }}{% else %}Создание новой инициативы{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-9">
+        <div class="sk-card">
+            <div class="p-4 border-bottom bg-light">
+                <h6 class="text-uppercase small fw-bold m-0 sk-link-bright">Паспорт инвестиционной инициативы</h6>
+            </div>
+            
+            <form method="post" class="p-4">
+                {% csrf_token %}
+                
+                <!-- SECTION 1: STRATEGIC CONTEXT -->
+                <div class="mb-5">
+                    <div class="d-flex align-items-center mb-4">
+                        <div class="bg-primary bg-opacity-10 p-2 rounded-3 me-3">
+                            <i class="bi bi-info-circle text-primary"></i>
+                        </div>
+                        <h6 class="text-uppercase small fw-bold m-0">1. Стратегический контекст</h6>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Уникальный код</label>
+                            <input type="text" name="unique_code" class="form-control bg-light" value="{{ form.unique_code.value|default:'' }}" placeholder="PRJ-2025-IT-001">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Наименование проекта</label>
+                            <input type="text" name="title" class="form-control" value="{{ form.title.value|default:'' }}" placeholder="Введите полное название инициативы" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Компания (ДЗО)</label>
+                            <select name="company" class="form-select" required>
+                                {% for choice in form.company.field.choices %}
+                                <option value="{{ choice.0 }}" {% if form.company.value|add:0 == choice.0|add:0 %}selected{% endif %}>{{ choice.1 }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Основание (НПА / Поручение)</label>
+                            <input type="text" name="legal_basis" class="form-control" value="{{ form.legal_basis.value|default:'' }}" placeholder="№ Приказа или ссылка на Стратегию">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 2: FINANCIAL KPI & BI -->
+                <div class="mb-5">
+                    <div class="d-flex align-items-center mb-4">
+                        <div class="bg-success bg-opacity-10 p-2 rounded-3 me-3">
+                            <i class="bi bi-graph-up-arrow text-success"></i>
+                        </div>
+                        <h6 class="text-uppercase small fw-bold m-0">2. Экономическая эффективность (BI Metrics)</h6>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">CAPEX (Инвестиции)</label>
+                            <div class="input-group">
+                                <input type="number" name="capex_amount" class="form-control" value="{{ form.capex_amount.value|default:0 }}">
+                                <span class="input-group-text bg-light small">KZT</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">OPEX (Операционные)</label>
+                            <div class="input-group">
+                                <input type="number" name="opex_amount" class="form-control" value="{{ form.opex_amount.value|default:0 }}">
+                                <span class="input-group-text bg-light small">KZT</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Общий бюджет</label>
+                            <input type="number" name="total_budget" class="form-control fw-bold text-success" value="{{ form.total_budget.value|default:0 }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">NPV (Чистый доход)</label>
+                            <input type="number" step="0.01" name="npv_value" class="form-control" value="{{ form.npv_value.value|default:'' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">IRR (%)</label>
+                            <input type="number" step="0.01" name="irr_percent" class="form-control" value="{{ form.irr_percent.value|default:'' }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Окупаемость (мес)</label>
+                            <input type="number" name="payback_period" class="form-control" value="{{ form.payback_period.value|default:'' }}">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 3: IT ARCHITECTURE & SECURITY -->
+                <div class="mb-5">
+                    <div class="d-flex align-items-center mb-4">
+                        <div class="bg-info bg-opacity-10 p-2 rounded-3 me-3">
+                            <i class="bi bi-cpu text-info"></i>
+                        </div>
+                        <h6 class="text-uppercase small fw-bold m-0">3. ИТ-Архитектура и Безопасность</h6>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Тип инфраструктуры</label>
+                            <select name="infrastructure_type" class="form-select">
+                                <option value="CLOUD" {% if form.infrastructure_type.value == 'CLOUD' %}selected{% endif %}>Cloud (Облако)</option>
+                                <option value="ON_PREM" {% if form.infrastructure_type.value == 'ON_PREM' %}selected{% endif %}>On-Prem (Собственный ЦОД)</option>
+                                <option value="HYBRID" {% if form.infrastructure_type.value == 'HYBRID' %}selected{% endif %}>Hybrid (Гибрид)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Уровень безопасности</label>
+                            <select name="security_level" class="form-select">
+                                <option value="PUBLIC" {% if form.security_level.value == 'PUBLIC' %}selected{% endif %}>Публичный</option>
+                                <option value="INTERNAL" {% if form.security_level.value == 'INTERNAL' %}selected{% endif %}>Для служебного пользования</option>
+                                <option value="CONFIDENTIAL" {% if form.security_level.value == 'CONFIDENTIAL' %}selected{% endif %}>Конфиденциально</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Технологический стек</label>
+                            <textarea name="tech_stack" class="form-control" rows="2" placeholder="Например: Python, PostgreSQL, React, Kubernetes">{{ form.tech_stack.value|default:'' }}</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECTION 4: LEGAL & COMPLIANCE -->
+                <div class="mb-5">
+                    <div class="d-flex align-items-center mb-4">
+                        <div class="bg-warning bg-opacity-10 p-2 rounded-3 me-3">
+                            <i class="bi bi-shield-check text-warning"></i>
+                        </div>
+                        <h6 class="text-uppercase small fw-bold m-0">4. Комплаенс и Локализация</h6>
+                    </div>
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-muted text-uppercase">Местное содержание (%)</label>
+                            <div class="input-group">
+                                <input type="number" step="0.01" name="local_content_percent" class="form-control" value="{{ form.local_content_percent.value|default:0 }}">
+                                <span class="input-group-text bg-light small">%</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-center">
+                            <div class="form-check form-switch pt-4">
+                                <input class="form-check-input" type="checkbox" name="compliance_checked" id="complianceSwitch" {% if form.compliance_checked.value %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold text-muted text-uppercase" for="complianceSwitch">Антикоррупционная проверка пройдена</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5 pt-4 border-top d-flex justify-content-between align-items-center">
+                    <a href="{% url 'project_list' %}" class="text-muted text-decoration-none small">
+                        <i class="bi bi-arrow-left me-1"></i> Вернуться к списку
+                    </a>
+                    <div class="d-flex gap-3">
+                        <button type="reset" class="btn btn-light btn-sm fw-bold px-4">СБРОСИТЬ</button>
+                        <button type="submit" class="sk-btn-primary btn-sm px-5 shadow-sm">
+                            {% if form.instance.pk %}СОХРАНИТЬ ИЗМЕНЕНИЯ{% else %}СОЗДАТЬ ИНИЦИАТИВУ{% endif %}
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<style>
+.form-control:focus, .form-select:focus {
+    border-color: var(--sk-gold) !important;
+    box-shadow: 0 0 0 0.25rem rgba(197, 160, 89, 0.1) !important;
+}
+.sk-card {
+    background: var(--sk-bg-white);
+    border: 1px solid var(--sk-border-color);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+}
+</style>
+{% endblock %}

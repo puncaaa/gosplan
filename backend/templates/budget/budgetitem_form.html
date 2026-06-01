@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load crispy_forms_tags %}
+
+{% block header_title %}Редактирование ТРУ{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="sk-card overflow-hidden">
+                <div class="p-4 border-bottom bg-light d-flex justify-content-between align-items-center">
+                    <h5 class="m-0 fw-bold text-uppercase"><i class="bi bi-pencil-square me-2 text-primary"></i> Параметры статьи ТРУ</h5>
+                    <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-outline-secondary">ОТМЕНА</a>
+                </div>
+                <div class="p-5">
+                    <form method="post">
+                        {% csrf_token %}
+                        
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-12">
+                                <label class="text-muted small text-uppercase fw-bold mb-2">Код ТРУ / Описание</label>
+                                <input type="text" name="tru_code" class="form-control form-control-lg border-2" value="{{ object.tru_code|default:'' }}" required>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="text-muted small text-uppercase fw-bold mb-2">Категория</label>
+                                <select name="category" class="form-select form-select-lg border-2">
+                                    <option value="IT Services" {% if object.category == 'IT Services' %}selected{% endif %}>IT Услуги</option>
+                                    <option value="Hardware" {% if object.category == 'Hardware' %}selected{% endif %}>Оборудование</option>
+                                    <option value="Software" {% if object.category == 'Software' %}selected{% endif %}>Лицензии ПО</option>
+                                    <option value="Other" {% if object.category == 'Other' %}selected{% endif %}>Прочее</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label class="text-muted small text-uppercase fw-bold mb-2">Итоговая сумма (KZT)</label>
+                                <input type="number" name="total_amount" class="form-control form-control-lg border-2" value="{{ object.total_amount|default:0 }}" step="0.01" required>
+                            </div>
+                        </div>
+
+                        <div class="d-grid mt-5">
+                            <button type="submit" class="sk-btn-primary py-3 fs-6">СОХРАНИТЬ ИЗМЕНЕНИЯ</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

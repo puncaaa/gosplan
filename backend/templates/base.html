@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gosplan | Enterprise Portfolio Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/htmx.org@1.9.6"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/sk_design_system.css">
+    <style>
+        :root { --sidebar-width: 260px; }
+        body { 
+            background-color: var(--sk-bg-light); 
+            color: var(--sk-text-main); 
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .app-container { display: flex; min-height: 100vh; }
+        
+        /* SIDEBAR MODERNIZATION */
+        .sidebar { 
+            width: var(--sidebar-width); 
+            background: var(--sk-navy); 
+            color: white;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: fixed;
+            height: 100vh;
+            z-index: 1000;
+        }
+        .sidebar-brand {
+            padding: 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .sidebar-brand-icon {
+            width: 35px;
+            height: 35px;
+            background: var(--sk-gold);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 800;
+        }
+        .sidebar-nav { padding: 20px 10px; flex-grow: 1; }
+        .nav-link {
+            color: rgba(255,255,255,0.6) !important;
+            padding: 12px 16px !important;
+            border-radius: 8px;
+            margin-bottom: 4px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.2s;
+        }
+        .nav-link:hover { color: white !important; background: rgba(255,255,255,0.05); }
+        .nav-link.active {
+            color: white !important;
+            background: rgba(255,255,255,0.1);
+            border-left: 4px solid var(--sk-gold);
+        }
+
+        [data-theme="dark"] .nav-link.active {
+            background: rgba(197, 160, 89, 0.15);
+            border-left: 4px solid var(--sk-gold);
+        }
+        .nav-link i { font-size: 18px; }
+        
+        /* MAIN CONTENT AREA */
+        .main-wrapper {
+            margin-left: var(--sidebar-width);
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+        
+        /* TOP BAR */
+        .top-bar {
+            height: 64px;
+            background: var(--sk-bg-white);
+            border-bottom: 1px solid var(--sk-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 900;
+        }
+        .search-box {
+            background: #F1F4F9;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+            width: 320px;
+        }
+        .search-box input {
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 13px;
+            width: 100%;
+            margin-left: 10px;
+        }
+
+        .content-area { padding: 24px; flex-grow: 1; }
+        
+        .cursor-pointer { cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside class="sidebar" id="mainSidebar">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-icon">G</div>
+                <div>
+                    <div class="fw-bold fs-5">ГОСПЛАН</div>
+                    <div class="text-white-50" style="font-size: 9px; letter-spacing: 1px;">ENTERPRISE EDITION</div>
+                </div>
+            </div>
+            
+            <div class="sidebar-nav">
+                <a href="{% url 'project_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_list' %}active{% endif %}">
+                    <i class="bi bi-grid-1x2"></i>
+                    <span>Портфель проектов</span>
+                </a>
+                <a href="{% url 'project_approval_list' %}" class="nav-link {% if request.resolver_match.url_name == 'project_approval_list' %}active{% endif %}">
+                    <i class="bi bi-check2-square"></i>
+                    <span>Мои согласования</span>
+                </a>
+                {% if request.user.role != 'INITIATOR' %}
+                <a href="{% url 'fact_receiver' %}" class="nav-link {% if request.resolver_match.url_name == 'fact_receiver' %}active{% endif %}">
+                    <i class="bi bi-database-down"></i>
+                    <span>Приёмник факта</span>
+                </a>
+                {% endif %}
+                <a href="{% url 'consolidation_dashboard' %}" class="nav-link">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    <span>Аналитика и Финансы</span>
+                </a>
+                
+                {% if request.user.role == 'ADMIN' %}
+            <div class="sidebar-section-label">Администрирование</div>
+            <a href="/admin/" class="sidebar-link">
+                <i class="bi bi-shield-lock"></i>
+                <span>Админ-студия</span>
+            </a>
+            {% endif %}
+            </div>
+            
+            <div class="p-3 border-top border-secondary border-opacity-25">
+                <form method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit" class="nav-link text-danger border-0 bg-transparent w-100 p-0">
+                        <i class="bi bi-box-arrow-right"></i>
+                        <span>Выход</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- MAIN WRAPPER -->
+        <main class="main-wrapper">
+            <header class="top-bar">
+                <div class="d-flex align-items-center gap-4">
+                    <div class="search-box position-relative">
+                        <i class="bi bi-search text-muted"></i>
+                        <input type="text" id="globalSearchInput" placeholder="Поиск проектов, ТРУ, документов..." autocomplete="off">
+                        <div id="searchResults" class="dropdown-menu shadow-lg border-0 w-100 p-0 overflow-auto" style="max-height: 400px; margin-top: 10px; background-color: var(--sk-bg-white);"></div>
+                    </div>
+                </div>
+                
+                <div class="d-flex align-items-center gap-4">
+                <div class="theme-toggle cursor-pointer" onclick="toggleTheme()">
+                    <i class="bi bi-sun fs-5" id="themeIcon"></i>
+                </div>
+                <div class="position-relative dropdown">
+                    <div class="cursor-pointer p-2" id="notificationBell" data-bs-toggle="dropdown">
+                        <i class="bi bi-bell fs-5"></i>
+                        <span class="position-absolute top-1 start-1 translate-middle p-1 bg-danger border border-light rounded-circle"></span>
+                    </div>
+                    <div class="dropdown-menu dropdown-menu-end shadow-lg border-0 p-0" style="width: 300px; margin-top: 15px;">
+                        <div class="p-3 bg-light border-bottom fw-bold small">УВЕДОМЛЕНИЯ</div>
+                        <div id="notificationContent" class="overflow-auto" style="max-height: 300px;">
+                            <div class="p-4 text-center text-muted small">Загрузка...</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="d-flex align-items-center gap-3 ms-3 ps-3 border-start">
+                        <div class="text-end d-none d-lg-block">
+                            <div class="fw-bold small">{{ request.user.email }}</div>
+                            <div class="text-muted small" style="font-size: 11px;">{{ request.user.get_role_display }}</div>
+                        </div>
+                        <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold" 
+                             style="width: 38px; height: 38px; background: var(--sk-navy); color: white; border: 2px solid var(--sk-gold);">
+                            {{ request.user.email|slice:":1"|upper }}
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="content-area">
+                <div class="d-flex justify-content-between align-items-end mb-4">
+                    <h3 class="fw-bold mb-0">{% block header_title %}{% endblock %}</h3>
+                </div>
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            updateThemeIcon(newTheme);
+        }
+
+        function updateThemeIcon(theme) {
+            const icon = document.getElementById('themeIcon');
+            if (theme === 'dark') {
+                icon.classList.replace('bi-sun', 'bi-moon-stars');
+            } else {
+                icon.classList.replace('bi-moon-stars', 'bi-sun');
+            }
+        }
+
+        // Global Search Logic
+        const searchInput = document.getElementById('globalSearchInput');
+        const searchResults = document.getElementById('searchResults');
+        
+        searchInput.addEventListener('input', function() {
+            const query = this.value;
+            if (query.length < 2) {
+                searchResults.classList.remove('show');
+                return;
+            }
+            
+            fetch(`/api/search/?q=${encodeURIComponent(query)}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.results.length === 0) {
+                        searchResults.innerHTML = '<div class="p-3 text-muted small text-center">Ничего не найдено</div>';
+                    } else {
+                        searchResults.innerHTML = data.results.map(res => `
+                            <a href="${res.url}" class="dropdown-item p-3 border-bottom d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold small">${res.title}</div>
+                                    <div class="text-muted" style="font-size: 10px;">${res.type}: ${res.code}</div>
+                                </div>
+                                <i class="bi bi-chevron-right small text-muted"></i>
+                            </a>
+                        `).join('');
+                    }
+                    searchResults.classList.add('show');
+                });
+        });
+
+        // Close search results on click outside
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+                searchResults.classList.remove('show');
+            }
+        });
+
+        // Notifications Logic
+        const bellDropdown = document.getElementById('notificationBell').parentElement;
+        bellDropdown.addEventListener('show.bs.dropdown', function() {
+            const content = document.getElementById('notificationContent');
+            content.innerHTML = '<div class="p-4 text-center text-muted small"><div class="spinner-border spinner-border-sm me-2"></div>Загрузка...</div>';
+            
+            fetch('/api/notifications/')
+                .then(r => r.json())
+                .then(data => {
+                    if (!data.notifications || data.notifications.length === 0) {
+                        content.innerHTML = '<div class="p-4 text-center text-muted small">Уведомлений нет</div>';
+                    } else {
+                        content.innerHTML = data.notifications.map(n => `
+                            <div class="p-3 border-bottom hover-bg cursor-pointer">
+                                <div class="d-flex justify-content-between mb-1">
+                                    <span class="fw-bold small text-navy" style="color: var(--sk-gold);">${n.project}</span>
+                                    <span class="text-muted" style="font-size: 9px;">${n.time}</span>
+                                </div>
+                                <div class="small" style="font-size: 11px;">${n.action}</div>
+                            </div>
+                        `).join('');
+                    }
+                })
+                .catch(err => {
+                    content.innerHTML = '<div class="p-4 text-center text-danger small">Ошибка загрузки</div>';
+                });
+        });
+
+        // Initialize theme
+        const savedTheme = localStorage.getItem('theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        updateThemeIcon(savedTheme);
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

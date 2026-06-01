@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block header_title %}Вход в систему | GOSPLAN{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center py-5">
+        <div class="col-md-5">
+            <div class="card bg-dark text-white border-0 shadow-lg p-5" style="background: rgba(33, 37, 41, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.05) !important;">
+                <div class="text-center mb-5">
+                    <h1 class="fw-bold mb-0">GOSPLAN</h1>
+                    <p class="text-secondary small text-uppercase fw-bold">Investment Governance Platform</p>
+                </div>
+                
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.errors %}
+                    <div class="alert alert-danger small py-2">
+                        Неверный логин или пароль.
+                    </div>
+                    {% endif %}
+                    <div class="mb-4">
+                        <label class="form-label text-secondary small text-uppercase">Логин (Email)</label>
+                        <input type="text" name="username" class="form-control form-control-lg bg-secondary bg-opacity-10 border-secondary text-white" placeholder="admin@gosplan.kz" required>
+                    </div>
+                    <div class="mb-5">
+                        <label class="form-label text-secondary small text-uppercase">Пароль</label>
+                        <input type="password" name="password" class="form-control form-control-lg bg-secondary bg-opacity-10 border-secondary text-white" required>
+                    </div>
+                    
+                    <div class="d-grid gap-3">
+                        <button type="submit" class="btn btn-primary btn-lg fw-bold">Войти в систему</button>
+                        <a href="#" class="text-secondary small text-center text-decoration-none">Забыли пароль?</a>
+                    </div>
+                </form>
+            </div>
+            <div class="text-center mt-4 text-secondary small">
+                &copy; 2026 Самрук-Казына. Все права защищены.
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

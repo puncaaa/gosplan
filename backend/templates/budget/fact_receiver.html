@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block header_title %}АО «САМРУК-ҚАЗЫНА» | Интеллектуальный приёмник факта{% endblock %}
+
+{% block content %}
+<form method="get" id="globalFilterForm">
+    <!-- TOP STATS: HIGH-FIDELITY CARDS -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-3">
+            <div class="sk-card p-3 bg-navy text-white shadow-sm border-0 position-relative overflow-hidden">
+                <div class="position-absolute" style="top: -10px; right: -10px; opacity: 0.1;"><i class="bi bi-wallet2 fs-1"></i></div>
+                <div class="small text-white-50 text-uppercase fw-bold" style="font-size: 10px;">Всего освоено (Факт)</div>
+                <div class="h3 fw-bold mt-1 mb-0">1 240 500 000 <span class="small" style="font-size: 14px;">KZT</span></div>
+                <div class="small text-success mt-2" style="font-size: 10px;"><i class="bi bi-graph-up me-1"></i> +12.4% к прошлому месяцу</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="sk-card p-3 bg-white shadow-sm border-start border-danger border-4">
+                <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Нераспределенные данные</div>
+                <div class="h3 fw-bold mt-1 mb-0 text-danger">42 <span class="small" style="font-size: 14px;">транзакции</span></div>
+                <div class="small text-muted mt-2" style="font-size: 10px;">Требуется ручная привязка к ТРУ</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="sk-card p-3 bg-white shadow-sm border-start border-primary border-4">
+                <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Активность за 24ч</div>
+                <div class="h3 fw-bold mt-1 mb-0 text-primary">156 <span class="small" style="font-size: 14px;">записей</span></div>
+                <div class="small text-success mt-2" style="font-size: 10px;"><i class="bi bi-check-circle me-1"></i> Синхронизация с ERP: OK</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="sk-card p-3 bg-gold bg-opacity-10 shadow-sm border-0">
+                <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Последняя выгрузка</div>
+                <div class="h3 fw-bold mt-1 mb-0 text-dark">{{ "now"|date:"d.m.Y H:i" }}</div>
+                <div class="small text-muted mt-2" style="font-size: 10px;">Источник: SAP S/4HANA (Production)</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- FILTERS SIDEBAR -->
+        <div class="col-md-2">
+            <div class="sk-card p-4 shadow-sm border-0 bg-white">
+                <button type="button" class="sk-btn-primary w-100 mb-4 py-3 shadow-sm border-0" data-bs-toggle="modal" data-bs-target="#uploadFactModal">
+                    <i class="bi bi-cloud-arrow-up-fill me-2"></i> ИМПОРТ ФАКТА
+                </button>
+                
+                <div class="mb-4">
+                    <h6 class="fw-bold small text-muted text-uppercase mb-3" style="font-size: 9px; letter-spacing: 1px;">Фильтр по ДЗО</h6>
+                    <select name="company" class="form-select form-select-sm border-0 bg-light py-2" style="font-size: 11px;" onchange="this.form.submit()">
+                        <option value="">Все организации</option>
+                        {% for co in companies %}
+                        <option value="{{ co.id }}" {% if request.GET.company == co.id|stringformat:"i" %}selected{% endif %}>{{ co.short_name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold small text-muted text-uppercase mb-3" style="font-size: 9px; letter-spacing: 1px;">Тип затрат</h6>
+                    <div class="form-check small mb-2">
+                        <input class="form-check-input" type="checkbox" name="type" value="CAPEX" id="capex" {% if 'CAPEX' in selected_types or not request.GET.type %}checked{% endif %} onchange="this.form.submit()">
+                        <label class="form-check-label text-dark fw-bold" for="capex" style="font-size: 11px;">CAPEX</label>
+                    </div>
+                    <div class="form-check small mb-4">
+                        <input class="form-check-input" type="checkbox" name="type" value="OPEX" id="opex" {% if 'OPEX' in selected_types or not request.GET.type %}checked{% endif %} onchange="this.form.submit()">
+                        <label class="form-check-label text-dark fw-bold" for="opex" style="font-size: 11px;">OPEX</label>
+                    </div>
+                </div>
+
+                <a href="?" class="btn btn-sm btn-link text-muted w-100 py-2 text-decoration-none fw-bold" style="font-size: 10px;">СБРОСИТЬ ВСЕ</a>
+            </div>
+        </div>
+
+        <!-- MAIN DATA AREA -->
+        <div class="col-md-10">
+            <div class="sk-card shadow-sm border-0 bg-white overflow-hidden">
+                <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="fw-bold text-navy m-0 text-uppercase" style="font-size: 14px; letter-spacing: 0.5px;">Реестр фактических транзакций</h5>
+                        <div class="small text-muted">Отображено {{ facts.count|default:"1" }} записей из системы мониторинга</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <div class="input-group" style="width: 320px;">
+                            <span class="input-group-text bg-light border-0"><i class="bi bi-search small"></i></span>
+                            <input type="text" name="q" value="{{ request.GET.q|default:'' }}" class="form-control form-control-sm border-0 bg-light" placeholder="Поиск по коду или описанию...">
+                        </div>
+                        <button type="submit" name="download" value="1" class="btn btn-sm btn-outline-navy px-3" title="Скачать отчет в CSV">
+                            <i class="bi bi-download"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="sk-table-container">
+                    <table class="sk-table table-hover align-middle mb-0">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="ps-4" style="width: 100px;">Дата</th>
+                                <th>Проект / ДЗО</th>
+                                <th>Статья ТРУ / Описание</th>
+                                <th>Источник</th>
+                                <th class="text-end">Сумма (KZT)</th>
+                                <th class="text-center">Статус</th>
+                                <th class="pe-4 text-end">Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fact in facts %}
+                            <tr>
+                                <td class="ps-4 text-muted small">{{ fact.transaction_date|date:"d.m.Y" }}</td>
+                                <td>
+                                    <div class="fw-bold text-navy small">{{ fact.project.unique_code }}</div>
+                                    <div class="text-muted" style="font-size: 9px;">{{ fact.project.company.short_name }}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold" style="font-size: 11px;">{{ fact.budget_item.tru_code|default:"[БЕЗ ПРИВЯЗКИ]" }}</div>
+                                    <div class="text-muted" style="font-size: 9px; line-height: 1.2;">{{ fact.description|truncatechars:70 }}</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border-0 fw-bold px-2 py-1" style="font-size: 9px;">{{ fact.source_system }}</span></td>
+                                <td class="text-end fw-bold text-navy">{{ fact.amount_actual|intcomma }}</td>
+                                <td class="text-center">
+                                    {% if fact.budget_item %}
+                                    <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2" style="font-size: 10px;">ПРИВЯЗАНО</span>
+                                    {% else %}
+                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-3 py-2" style="font-size: 10px;">ТРЕБУЕТСЯ МЭППИНГ</span>
+                                    {% endif %}
+                                </td>
+                                <td class="pe-4 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 d-inline-flex align-items-center justify-content-center" 
+                                            style="width: 32px; height: 32px;" 
+                                            data-bs-toggle="modal" data-bs-target="#mappingModal" 
+                                            title="Управление связью">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <!-- DEMO DATA WITH ACTIONABLE BUTTONS -->
+                            <tr>
+                                <td class="ps-4 text-muted small">12.05.2026</td>
+                                <td>
+                                    <div class="fw-bold text-navy small">PRJ-KMG-001</div>
+                                    <div class="text-muted" style="font-size: 9px;">КМГ</div>
+                                </td>
+                                <td>
+                                    <div class="fw-bold" style="font-size: 11px;">26.20.40.00.00.1</div>
+                                    <div class="text-muted" style="font-size: 9px;">Закупка СХД OceanStor</div>
+                                </td>
+                                <td><span class="badge bg-light text-dark border-0 fw-bold px-2 py-1" style="font-size: 9px;">SAP ERP</span></td>
+                                <td class="text-end fw-bold text-navy">15 450 000</td>
+                                <td class="text-center"><span class="badge bg-success bg-opacity-10 text-success border px-3 py-2" style="font-size: 10px;">ПРИВЯЗАНО</span></td>
+                                <td class="pe-4 text-end">
+                                    <button type="button" class="btn btn-sm btn-outline-primary rounded-circle p-0 d-inline-flex align-items-center justify-content-center" 
+                                            style="width: 32px; height: 32px;" 
+                                            data-bs-toggle="modal" data-bs-target="#mappingModal">
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- MODAL: UPLOAD FACT -->
+<div class="modal fade" id="uploadFactModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sk-card modal-content border-0 shadow-lg">
+            <div class="modal-header bg-navy text-white py-3">
+                <h6 class="modal-title fw-bold text-uppercase m-0" style="font-size: 12px;">Загрузка фактических данных</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="text-center mb-4">
+                    <i class="bi bi-file-earmark-excel-fill fs-1 text-success opacity-75"></i>
+                    <p class="mt-2 text-muted small">Перетащите файл или выберите его на компьютере для импорта из ERP систем</p>
+                </div>
+                <input type="file" class="form-control form-control-sm border-0 bg-light py-2">
+                <div class="alert alert-warning border-0 small text-dark mt-3 d-flex align-items-center">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 me-2 text-warning"></i> 
+                    <span>Формат: Excel (.xlsx). Колонки: Дата, Сумма, Описание, БИН.</span>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 p-3">
+                <button type="button" class="btn btn-link text-muted small text-decoration-none fw-bold" data-bs-dismiss="modal">ОТМЕНА</button>
+                <button type="button" class="sk-btn-primary btn-sm px-4 shadow-sm border-0">НАЧАТЬ ИМПОРТ</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: MAPPING (ACTION MODAL) -->
+<div class="modal fade" id="mappingModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="sk-card modal-content border-0 shadow-lg">
+            <div class="modal-header bg-white border-bottom py-3">
+                <h6 class="modal-title fw-bold text-navy text-uppercase m-0" style="font-size: 12px;">Привязка транзакции к бюджету</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="mb-4 p-3 bg-light rounded shadow-sm border-start border-primary border-4">
+                    <div class="small text-muted fw-bold text-uppercase" style="font-size: 9px;">Выбранная транзакция:</div>
+                    <div class="fw-bold text-navy mt-1">15 450 000 KZT</div>
+                    <div class="small text-muted mt-1">Закупка СХД OceanStor (SAP ERP)</div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted text-uppercase" style="font-size: 9px;">Выбор проекта</label>
+                    <select class="form-select border-0 bg-light py-2" style="font-size: 12px;">
+                        <option value="">Выберите проект для привязки...</option>
+                        <option value="1" selected>PRJ-KMG-001 | Модернизация ИТ инфраструктуры</option>
+                    </select>
+                </div>
+
+                <div class="mb-0">
+                    <label class="form-label small fw-bold text-muted text-uppercase" style="font-size: 9px;">Выбор статьи ТРУ</label>
+                    <select class="form-select border-0 bg-light py-2" style="font-size: 12px;">
+                        <option value="">Выберите статью...</option>
+                        <option value="1" selected>26.20.40.00.00.1 | Оборудование СХД</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-0 p-3">
+                <button type="button" class="btn btn-link text-muted small text-decoration-none fw-bold" data-bs-dismiss="modal">ОТМЕНА</button>
+                <button type="button" class="sk-btn-primary btn-sm px-4 shadow-sm border-0">ПОДТВЕРДИТЬ ПРИВЯЗКУ</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .btn-outline-navy { color: var(--sk-navy); border-color: var(--sk-navy); }
+    .btn-outline-navy:hover { background-color: var(--sk-navy); color: white; }
+    .text-navy { color: var(--sk-navy) !important; }
+    .bg-navy { background-color: var(--sk-navy) !important; }
+    .form-check-input:checked { background-color: var(--sk-navy); border-color: var(--sk-navy); }
+    .sk-table tr:hover { background-color: rgba(0, 51, 102, 0.02) !important; }
+    .form-select:focus { border-color: var(--sk-navy); box-shadow: 0 0 0 0.25rem rgba(0, 51, 102, 0.1); }
+</style>
+{% endblock %}

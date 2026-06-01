@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block header_title %}АО «САМРУК-ҚАЗЫНА» | Рабочий стол согласовывателя{% endblock %}
+
+{% block content %}
+<!-- DASHBOARD KPI STRIP -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="sk-card p-3 border-start border-4 border-primary shadow-sm bg-white">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Ожидают решения</div>
+                    <div class="h3 fw-bold mt-1 text-navy">{{ pending_count }}</div>
+                </div>
+                <div class="bg-primary bg-opacity-10 p-2 rounded">
+                    <i class="bi bi-file-earmark-check text-primary fs-4"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted"><i class="bi bi-clock me-1"></i> Среднее время: 1.4 дня</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sk-card p-3 border-start border-4 border-success shadow-sm bg-white">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Сумма портфеля (KZT)</div>
+                    <div class="h3 fw-bold mt-1 text-success">{{ total_value|intcomma }}</div>
+                </div>
+                <div class="bg-success bg-opacity-10 p-2 rounded">
+                    <i class="bi bi-cash-stack text-success fs-4"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-success fw-bold"><i class="bi bi-shield-check me-1"></i> Обеспечено бюджетом</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sk-card p-3 border-start border-4 border-danger shadow-sm bg-white">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Срочные / Просроченные</div>
+                    <div class="h3 fw-bold mt-1 text-danger">{{ urgent_count }}</div>
+                </div>
+                <div class="bg-danger bg-opacity-10 p-2 rounded">
+                    <i class="bi bi-exclamation-triangle text-danger fs-4"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-danger fw-bold"><i class="bi bi-lightning-fill me-1"></i> Требуют немедленного внимания</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="sk-card p-3 border-start border-4 border-warning shadow-sm bg-white">
+            <div class="d-flex justify-content-between">
+                <div>
+                    <div class="small text-muted text-uppercase fw-bold" style="font-size: 10px;">Проекты с высоким риском</div>
+                    <div class="h3 fw-bold mt-1 text-warning">{{ high_risk_count }}</div>
+                </div>
+                <div class="bg-warning bg-opacity-10 p-2 rounded">
+                    <i class="bi bi-shield-exclamation text-warning fs-4"></i>
+                </div>
+            </div>
+            <div class="mt-2 small text-muted"><i class="bi bi-info-circle me-1"></i> Рекомендуется аудит</div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="sk-card shadow-sm border-0 bg-white">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold text-navy mb-0">РЕЕСТР ЗАЯВОК НА СОГЛАСОВАНИЕ</h5>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-sm btn-outline-secondary px-3">ЭКСПОРТ (PDF)</button>
+                    <div class="input-group input-group-sm" style="width: 250px;">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                        <input type="text" class="form-control border-start-0" placeholder="Поиск заявки...">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="sk-table-container">
+                <table class="sk-table table-hover align-middle">
+                    <thead class="bg-light">
+                        <tr class="small text-uppercase text-muted">
+                            <th class="ps-4">Проект</th>
+                            <th>Инициатор / ДЗО</th>
+                            <th class="text-end">Сумма (KZT)</th>
+                            <th class="text-center">Приоритет</th>
+                            <th class="text-center">Статус цепочки</th>
+                            <th class="pe-4 text-end">Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-bold text-navy">{{ project.unique_code }}</div>
+                                <div class="text-muted small" style="max-width: 300px;">{{ project.title }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold small">{{ project.created_by.get_full_name|default:project.created_by.email }}</div>
+                                <div class="text-muted" style="font-size: 10px;">{{ project.company.short_name }}</div>
+                            </td>
+                            <td class="text-end">
+                                <div class="fw-bold text-dark">{{ project.total_budget|intcomma }}</div>
+                                <div class="text-muted" style="font-size: 9px;">CAPEX: {{ project.capex_amount|intcomma }}</div>
+                            </td>
+                            <td class="text-center">
+                                {% if project.priority == 'HIGH' %}
+                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 px-2">ВЫСОКИЙ</span>
+                                {% elif project.priority == 'MEDIUM' %}
+                                <span class="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-2">СРЕДНИЙ</span>
+                                {% else %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-2">НИЗКИЙ</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex flex-column align-items-center">
+                                    <div class="progress w-75" style="height: 4px;">
+                                        <div class="progress-bar bg-success" style="width: 60%"></div>
+                                    </div>
+                                    <span class="text-muted mt-1" style="font-size: 9px;">Шаг 3 из 5 (Фин. блок)</span>
+                                </div>
+                            </td>
+                            <td class="pe-4 text-end">
+                                <a href="{% url 'project_detail' project.pk %}" class="btn btn-sm btn-navy px-4 py-2 fw-bold text-uppercase" style="font-size: 10px; border-radius: 6px;">
+                                    Рассмотреть <i class="bi bi-chevron-right ms-1"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5">
+                                <div class="p-5">
+                                    <i class="bi bi-check2-circle fs-1 text-success opacity-25"></i>
+                                    <p class="mt-3 text-muted">Все заявки обработаны. Новых запросов не поступало.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .btn-navy { background-color: var(--sk-navy); color: white; border: none; }
+    .btn-navy:hover { background-color: #002244; color: white; }
+    .text-navy { color: var(--sk-navy); }
+</style>
+{% endblock %}

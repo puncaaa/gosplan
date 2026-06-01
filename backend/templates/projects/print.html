@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Паспорт проекта: {{ project.unique_code }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-navy: #1a2a3a;
+            --accent-gold: #c5a059;
+            --border-color: #e2e8f0;
+        }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+            padding: 60px 20px;
+        }
+        .print-container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 80px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-45deg);
+            font-size: 100px;
+            font-weight: 900;
+            color: rgba(220, 38, 38, 0.05);
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 0;
+            text-transform: uppercase;
+        }
+        .header-section {
+            border-bottom: 3px solid var(--primary-navy);
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            position: relative;
+            z-index: 1;
+        }
+        .logo-text {
+            letter-spacing: 0.1em;
+            color: var(--primary-navy);
+            font-weight: 800;
+            font-size: 2rem;
+        }
+        .project-code {
+            background: var(--primary-navy);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .kpi-card {
+            border-left: 4px solid var(--accent-gold);
+            padding: 15px;
+            background: #fdfbf7;
+            height: 100%;
+        }
+        .table-enterprise th {
+            background-color: #f8fafc;
+            color: #475569;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+            vertical-align: middle;
+            width: 30%;
+        }
+        .audit-stamp {
+            margin-top: 80px;
+            padding-top: 40px;
+            border-top: 1px dashed #cbd5e1;
+        }
+        .qr-placeholder {
+            width: 100px;
+            height: 100px;
+            border: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            color: #94a3b8;
+            text-align: center;
+            background: #f8fafc;
+        }
+        @media print {
+            .no-print { display: none; }
+            body { background-color: white !important; padding: 0; margin: 0; }
+            .print-container { box-shadow: none; border: none; padding: 40px; }
+            .watermark { color: rgba(220, 38, 38, 0.03) !important; }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+    <div class="print-container">
+        <div class="watermark">КОНФИДЕНЦИАЛЬНО</div>
+        
+        <div class="header-section d-flex justify-content-between align-items-end">
+            <div>
+                <div class="logo-text">ГОСПЛАН</div>
+                <div class="text-uppercase text-muted fw-semibold small">Sovereign Enterprise Resource Platform</div>
+            </div>
+            <div class="text-end">
+                <div class="mb-1"><span class="project-code">{{ project.unique_code }}</span></div>
+                <div class="small text-muted">Электронный паспорт документа</div>
+            </div>
+        </div>
+
+        <div class="row mb-5">
+            <div class="col-8">
+                <h1 class="fw-bold display-6 mb-3" style="color: var(--primary-navy);">{{ project.title }}</h1>
+                <p class="lead text-muted">{{ project.short_description }}</p>
+            </div>
+            <div class="col-4 d-flex justify-content-end">
+                <div class="qr-placeholder">
+                    VERIFICATION<br>QR CODE<br>PENDING
+                </div>
+            </div>
+        </div>
+
+        <h5 class="text-uppercase fw-bold mb-3 small tracking-widest text-muted border-bottom pb-2">Основные сведения</h5>
+        <table class="table table-enterprise table-bordered mb-5">
+            <tr>
+                <th>Организация-исполнитель</th>
+                <td class="fw-semibold">{{ project.company.name }}</td>
+            </tr>
+            <tr>
+                <th>Текущий статус</th>
+                <td>
+                    <span class="badge bg-dark text-uppercase px-3 py-2" style="font-size: 0.7rem;">{{ project.get_status_display }}</span>
+                </td>
+            </tr>
+            <tr>
+                <th>Тип проекта</th>
+                <td class="fw-bold text-primary">{{ project.project_type }}</td>
+            </tr>
+            <tr>
+                <th>Срок реализации</th>
+                <td>{{ project.start_date|date:"d.m.Y" }} — {{ project.end_date|date:"d.m.Y" }}</td>
+            </tr>
+        </table>
+
+        <h5 class="text-uppercase fw-bold mb-3 small tracking-widest text-muted border-bottom pb-2">Финансовые показатели (KZT)</h5>
+        <div class="row g-4 mb-5">
+            <div class="col-md-6">
+                <div class="kpi-card">
+                    <small class="text-muted text-uppercase d-block mb-1">Общий бюджет (План)</small>
+                    <h3 class="fw-bold mb-0">{{ project.total_budget|floatformat:2 }}</h3>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="kpi-card">
+                    <small class="text-muted text-uppercase d-block mb-1">Фактическое освоение</small>
+                    <h3 class="fw-bold mb-0 text-success">{{ actual_spent|floatformat:2 }}</h3>
+                </div>
+            </div>
+        </div>
+
+        <h5 class="text-uppercase fw-bold mb-3 small tracking-widest text-muted border-bottom pb-2">Описание и Обоснование</h5>
+        <div class="p-4 bg-light rounded-3 mb-5" style="border: 1px solid #e2e8f0;">
+            <p><strong>Описание:</strong> {{ project.description }}</p>
+            {% if project.justification %}<p><strong>Обоснование:</strong> {{ project.justification }}</p>{% endif %}
+        </div>
+
+        <div class="audit-stamp">
+            <div class="row align-items-center">
+                <div class="col-7">
+                    <div class="small text-muted mb-1">Документ сформирован в ИС «Госплан Enterprise»</div>
+                    <div class="small text-muted mb-1">Идентификатор системы: <span class="font-monospace">GOSP-{{ project.id }}-SEC-{{ project.created_at|date:"Ymd" }}</span></div>
+                    <div class="small text-muted">Пользователь: {{ request.user.get_full_name|default:request.user.username }} ({{ request.user.role }})</div>
+                </div>
+                <div class="col-5 text-end">
+                    <div class="small fw-bold text-uppercase mb-2">Штамп валидации</div>
+                    <div style="height: 40px; border-bottom: 1px solid #cbd5e1; width: 200px; display: inline-block;"></div>
+                    <div class="small text-muted mt-1">{% now "d.m.Y H:i:s" %} (UTC+5)</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="text-center mt-4 no-print">
+        <button onclick="window.print()" class="btn btn-primary px-5 py-2 fw-bold">ПЕЧАТЬ ПАСПОРТА</button>
+        <button onclick="window.close()" class="btn btn-link text-muted ms-3">Закрыть</button>
+    </div>
+</body>
+</html>
+

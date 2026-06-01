@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block header_title %}Мастер Виджетов | {{ entity.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4" x-data="{ 
+    step: 1,
+    widget: {
+        title: '',
+        type: 'bar',
+        metric: 'id',
+        agg: 'count',
+        groupBy: ''
+    }
+}">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card bg-dark text-white border-0 shadow-lg">
+                <div class="card-header bg-primary py-4 px-5">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="mb-0 fw-bold">Конструктор Виджета</h3>
+                        <span class="badge bg-white text-primary px-3 py-2">Шаг <span x-text="step"></span> из 3</span>
+                    </div>
+                </div>
+                
+                <div class="card-body p-5">
+                    <!-- Step 1: Основные настройки -->
+                    <div x-show="step === 1" x-transition>
+                        <h5 class="fw-bold mb-4">1. Основная информация</h5>
+                        <div class="mb-4">
+                            <label class="form-label text-secondary small text-uppercase fw-bold">Название виджета</label>
+                            <input type="text" x-model="widget.title" class="form-control form-control-lg bg-secondary bg-opacity-10 border-secondary text-white" placeholder="Напр. Бюджет по Отраслям">
+                        </div>
+                        <div class="mb-4">
+                            <label class="form-label text-secondary small text-uppercase fw-bold">Тип визуализации</label>
+                            <div class="row g-3">
+                                <div class="col-md-3">
+                                    <div @click="widget.type = 'metric'" :class="widget.type === 'metric' ? 'border-primary bg-primary bg-opacity-10' : 'border-secondary opacity-50'" class="card bg-transparent border p-3 text-center cursor-pointer">
+                                        <i class="bi bi-123 fs-2 mb-2"></i>
+                                        <div class="small">Карточка</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div @click="widget.type = 'bar'" :class="widget.type === 'bar' ? 'border-primary bg-primary bg-opacity-10' : 'border-secondary opacity-50'" class="card bg-transparent border p-3 text-center cursor-pointer">
+                                        <i class="bi bi-bar-chart-fill fs-2 mb-2"></i>
+                                        <div class="small">График</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div @click="widget.type = 'pie'" :class="widget.type === 'pie' ? 'border-primary bg-primary bg-opacity-10' : 'border-secondary opacity-50'" class="card bg-transparent border p-3 text-center cursor-pointer">
+                                        <i class="bi bi-pie-chart-fill fs-2 mb-2"></i>
+                                        <div class="small">Круговая</div>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div @click="widget.type = 'table'" :class="widget.type === 'table' ? 'border-primary bg-primary bg-opacity-10' : 'border-secondary opacity-50'" class="card bg-transparent border p-3 text-center cursor-pointer">
+                                        <i class="bi bi-table fs-2 mb-2"></i>
+                                        <div class="small">Таблица</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 2: Источник и агрегация -->
+                    <div x-show="step === 2" x-transition>
+                        <h5 class="fw-bold mb-4">2. Настройка данных</h5>
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Показатель (Что считаем)</label>
+                                <select x-model="widget.metric" class="form-select bg-secondary bg-opacity-10 border-secondary text-white">
+                                    <option value="id">Количество записей</option>
+                                    <option value="total_budget">Общий Бюджет</option>
+                                    <option value="actual_spent">Фактические затраты</option>
+                                    {% for field in fields %}
+                                    {% if field.field_type == 'number' or field.field_type == 'currency' %}
+                                    <option value="{{ field.name }}">{{ field.label }}</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Метод расчета</label>
+                                <select x-model="widget.agg" class="form-select bg-secondary bg-opacity-10 border-secondary text-white">
+                                    <option value="count">Количество (Count)</option>
+                                    <option value="sum">Сумма (Sum)</option>
+                                    <option value="avg">Среднее (Avg)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label text-secondary small text-uppercase fw-bold">Группировка (Категории)</label>
+                                <select x-model="widget.groupBy" class="form-select bg-secondary bg-opacity-10 border-secondary text-white">
+                                    <option value="">Без группировки</option>
+                                    <option value="subsidiary__name">Дочерняя организация (ДЗО)</option>
+                                    <option value="status">Статус проекта</option>
+                                    <option value="industry">Отрасль</option>
+                                    {% for field in fields %}
+                                    {% if field.field_type == 'select' %}
+                                    <option value="{{ field.name }}">{{ field.label }}</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Step 3: Предпросмотр и сохранение -->
+                    <div x-show="step === 3" x-transition>
+                        <h5 class="fw-bold mb-4">3. Финализация</h5>
+                        <div class="p-4 rounded-4 bg-black bg-opacity-50 text-center mb-4">
+                            <h3 class="fw-bold mb-2" x-text="widget.title"></h3>
+                            <p class="text-secondary small">Тип: <span x-text="widget.type"></span> | Агрегация: <span x-text="widget.agg"></span> по <span x-text="widget.metric"></span></p>
+                            <div class="mt-4 border-top border-secondary pt-4">
+                                <div class="alert alert-info bg-info bg-opacity-10 border-info text-info small text-start">
+                                    <i class="bi bi-info-circle me-2"></i>
+                                    Виджет будет автоматически интегрирован с **Rule Engine**. При срабатывании правил (напр. превышение бюджета), на виджете появится индикатор предупреждения.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-footer bg-transparent border-secondary p-4 px-5 d-flex justify-content-between">
+                    <button @click="step--" x-show="step > 1" class="btn btn-outline-secondary px-4">Назад</button>
+                    <div class="ms-auto">
+                        <button @click="step++" x-show="step < 3" class="btn btn-primary px-5 fw-bold">Далее</button>
+                        <button x-show="step === 3" class="btn btn-success px-5 fw-bold">Создать Виджет</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .cursor-pointer { cursor: pointer; }
+    .card { transition: all 0.2s; }
+    .card:hover { border-color: rgba(255,255,255,0.3) !important; }
+</style>
+{% endblock %}

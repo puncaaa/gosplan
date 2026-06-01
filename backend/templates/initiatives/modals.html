@@ -1,0 +1,209 @@
+<!-- MODAL: ADD BUDGET ITEM -->
+<div class="modal fade" id="addBudgetItemModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-navy text-white">
+                <h5 class="modal-title small fw-bold text-uppercase">Добавление статьи ТРУ</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{% url 'budget_item_create' project.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">КОД ТРУ / НАИМЕНОВАНИЕ</label>
+                        <input type="text" name="tru_code" class="form-control" placeholder="Напр: 262013-100" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">КАТЕГОРИЯ</label>
+                        <select name="category" class="form-select" required>
+                            <option value="IT Services">IT Услуги</option>
+                            <option value="Hardware">Оборудование</option>
+                            <option value="Software">Лицензии ПО</option>
+                            <option value="Other">Прочее</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">ОБЩАЯ СУММА (KZT)</label>
+                        <input type="number" name="total_amount" class="form-control" placeholder="0.00" step="0.01" required>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-3">
+                    <button type="button" class="btn btn-link text-muted small text-decoration-none" data-bs-dismiss="modal">ОТМЕНА</button>
+                    <button type="submit" class="sk-btn-primary">ДОБАВИТЬ СТАТЬЮ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: START WORKFLOW (ASSIGN REVIEWERS) -->
+<div class="modal fade" id="startWorkflowModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-navy text-white">
+                <h5 class="modal-title small fw-bold text-uppercase">Настройка маршрута согласования</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{% url 'project_transition' project.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <p class="small text-muted mb-4">Выберите ответственных лиц для каждого этапа согласования проекта.</p>
+                    
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-muted">ЭТАП 1: ГЛАВА ДЕПАРТАМЕНТА</label>
+                        <select name="assignee_1" class="form-select" required>
+                            <option value="">Выберите пользователя...</option>
+                            {% for u in all_users %}
+                                <option value="{{ u.id }}">{{ u.get_full_name|default:u.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-muted">ЭТАП 2: ФИНАНСОВЫЙ МЕНЕДЖЕР</label>
+                        <select name="assignee_2" class="form-select" required>
+                            <option value="">Выберите пользователя...</option>
+                            {% for u in all_users %}
+                                <option value="{{ u.id }}">{{ u.get_full_name|default:u.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label small fw-bold text-muted">ЭТАП 3: УТВЕРЖДАЮЩИЙ (CEO)</label>
+                        <select name="assignee_3" class="form-select" required>
+                            <option value="">Выберите пользователя...</option>
+                            {% for u in all_users %}
+                                <option value="{{ u.id }}">{{ u.get_full_name|default:u.email }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-3">
+                    <button type="button" class="btn btn-link text-muted small text-decoration-none" data-bs-dismiss="modal">ОТМЕНА</button>
+                    <button type="submit" class="sk-btn-primary">ЗАПУСТИТЬ МАРШРУТ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ADD RISK -->
+<div class="modal fade" id="addRiskModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title small fw-bold text-uppercase">Добавление риска проекта</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{% url 'project_risk_add' project.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">НАИМЕНОВАНИЕ РИСКА</label>
+                        <input type="text" name="title" class="form-control" required>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-muted">ВЕРОЯТНОСТЬ</label>
+                            <select name="probability" class="form-select">
+                                <option value="LOW">Низкая</option>
+                                <option value="MEDIUM" selected>Средняя</option>
+                                <option value="HIGH">Высокая</option>
+                                <option value="CRITICAL">Критическая</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-muted">ВЛИЯНИЕ</label>
+                            <select name="impact" class="form-select">
+                                <option value="LOW">Низкое</option>
+                                <option value="MEDIUM" selected>Среднее</option>
+                                <option value="HIGH">Высокое</option>
+                                <option value="CRITICAL">Критическое</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label small fw-bold text-muted">ПЛАН МИТИГАЦИИ (УСТРАНЕНИЯ)</label>
+                        <textarea name="mitigation_plan" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-3">
+                    <button type="button" class="btn btn-link text-muted small text-decoration-none" data-bs-dismiss="modal">ОТМЕНА</button>
+                    <button type="submit" class="btn btn-danger btn-sm fw-bold">ЗАФИКСИРОВАТЬ РИСК</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: ADD KPI -->
+<div class="modal fade" id="addKPIModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title small fw-bold text-uppercase">Добавление целевого показателя (KPI)</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{% url 'project_kpi_add' project.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">НАИМЕНОВАНИЕ ПОКАЗАТЕЛЯ</label>
+                        <input type="text" name="title" class="form-control" placeholder="Напр: Экономия электроэнергии" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-muted">ЦЕЛЬ</label>
+                            <input type="text" name="target_value" class="form-control" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold text-muted">ЕД. ИЗМ.</label>
+                            <input type="text" name="unit" class="form-control" placeholder="%, МВт, Млн т." required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-3">
+                    <button type="button" class="btn btn-link text-muted small text-decoration-none" data-bs-dismiss="modal">ОТМЕНА</button>
+                    <button type="submit" class="btn btn-success btn-sm fw-bold">СОХРАНИТЬ KPI</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- PAYMENT SCHEDULE MODAL -->
+<div class="modal fade" id="paymentScheduleModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-light border-bottom">
+                <h6 class="modal-title fw-bold text-uppercase m-0">Настройка графика платежей</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="{% url 'payment_schedule_update' project.pk %}" method="post">
+                {% csrf_token %}
+                <div class="modal-body p-4">
+                    <div class="alert alert-info border-0 small mb-4">
+                        <i class="bi bi-info-circle-fill me-2"></i> Сумма всех этапов должна составлять 100%
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">АВАНСОВЫЙ ПЛАТЕЖ (%)</label>
+                        <input type="number" name="prepayment_percent" class="form-control" value="{{ project.payment_schedule.prepayment_percent|default:0 }}" min="0" max="100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">ПРОМЕЖУТОЧНЫЕ ЭТАПЫ (%)</label>
+                        <input type="number" name="intermediate_percent" class="form-control" value="{{ project.payment_schedule.intermediate_percent|default:0 }}" min="0" max="100">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold text-muted">ФИНАЛЬНЫЙ РАСЧЕТ (%)</label>
+                        <input type="number" name="final_percent" class="form-control" value="{{ project.payment_schedule.final_percent|default:0 }}" min="0" max="100">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light p-3">
+                    <button type="button" class="btn btn-link text-muted small text-decoration-none" data-bs-dismiss="modal">ОТМЕНА</button>
+                    <button type="submit" class="sk-btn-primary">СОХРАНИТЬ ГРАФИК</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

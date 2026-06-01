@@ -1,0 +1,425 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block header_title %}Рабочая область проекта: {{ project.unique_code }}{% endblock %}
+
+{% block content %}
+<div class="row g-4" id="projectWorkspace">
+    <!-- LEFT SIDEBAR: ACTION PANEL -->
+    <div class="col-md-2" id="leftSidebar">
+        <div class="sk-card mb-4 overflow-hidden border-0 shadow-sm">
+            <div class="p-3 border-bottom bg-light">
+                <h6 class="text-uppercase small fw-bold text-muted m-0" style="font-size: 10px;">Действия</h6>
+            </div>
+            <div class="list-group list-group-flush">
+                {% if project.status == 'DRAFT' %}
+                <button type="button" 
+                        class="list-group-item list-group-item-action py-3 border-0 {% if not can_start_workflow %}opacity-50{% endif %}" 
+                        {% if can_start_workflow %}data-bs-toggle="modal" data-bs-target="#startWorkflowModal"{% else %}disabled{% endif %}>
+                    <i class="bi bi-send-fill {% if not can_start_workflow %}text-muted{% else %}text-primary{% endif %} me-2"></i> 
+                    <span class="small fw-bold text-uppercase" style="font-size: 10px;">На согласование</span>
+                </button>
+                {% endif %}
+
+                <form method="post" action="{% url 'project_version_create' project.pk %}" class="w-100">
+                    {% csrf_token %}
+                    <button type="submit" class="list-group-item list-group-item-action py-3 border-0">
+                        <i class="bi bi-layers text-muted me-2"></i>
+                        <span class="small fw-bold text-uppercase" style="font-size: 10px;">Новая версия</span>
+                    </button>
+                </form>
+
+                <a href="{% url 'project_print' project.pk %}" target="_blank" class="list-group-item list-group-item-action py-3 border-0 text-decoration-none">
+                    <i class="bi bi-printer text-muted me-2"></i>
+                    <span class="small fw-bold text-uppercase" style="font-size: 10px;">Печать паспорта</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="sk-card overflow-hidden border-0 shadow-sm">
+            <div class="p-3 border-bottom bg-light">
+                <h6 class="text-uppercase small fw-bold text-muted m-0" style="font-size: 10px;">Валидация данных</h6>
+            </div>
+            <div class="p-3">
+                {% if validation_errors %}
+                    {% for err in validation_errors %}
+                    <div class="alert alert-warning p-2 mb-2 border-0 shadow-none d-flex align-items-center" style="font-size: 10px; background: #fff3cd;">
+                        <i class="bi bi-exclamation-circle-fill me-2 text-warning"></i> 
+                        <span>{{ err.message }}</span>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-2 text-success small fw-bold">ОШИБОК НЕТ</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="col-md-7 transition-all" id="mainContent">
+        <!-- TOP EXECUTIVE SUMMARY STRIP -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-3">
+                <div class="sk-card p-3 bg-white shadow-sm border-top border-4 border-primary h-100">
+                    <div class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 9px;">Budget Impact</div>
+                    <div class="fw-bold mb-0 text-navy" style="font-size: 1.1rem; line-height: 1.2; word-break: break-all;">{{ project.total_budget|intcomma }}</div>
+                    <div class="text-success small mt-1" style="font-size: 10px;"><i class="bi bi-graph-up"></i> +4.2% vs Plan</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="sk-card p-3 bg-white shadow-sm border-top border-4 border-success h-100">
+                    <div class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 9px;">Investment ROI</div>
+                    <div class="h5 fw-bold mb-0 text-success">{{ project.npv_value|default:"0"|intcomma }}</div>
+                    <div class="text-muted small mt-1" style="font-size: 10px;">Payback: {{ project.payback_period|default:"None" }} мес.</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="sk-card p-3 bg-white shadow-sm border-top border-4 border-warning h-100">
+                    <div class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 9px;">Risk Score (Index)</div>
+                    <div class="h5 fw-bold mb-0 text-warning">{{ project.risk_index }}/100</div>
+                    <div class="text-muted small mt-1" style="font-size: 10px;">{{ project_risks.count }} активных рисков</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="sk-card p-3 bg-white shadow-sm border-top border-4 border-info h-100">
+                    <div class="text-muted small text-uppercase fw-bold mb-1" style="font-size: 9px;">Compliance</div>
+                    <div class="h5 fw-bold mb-0 text-info">{% if project.compliance_checked %}PASSED{% else %}PENDING{% endif %}</div>
+                    <div class="text-muted small mt-1" style="font-size: 10px;">Verified by Legal</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- APPROVAL QUICK ACTIONS (FOR APPROVERS) -->
+        {% if project.status == 'IN_REVIEW' and is_current_approver %}
+        <div class="sk-card p-3 mb-4 bg-light border-start border-4 border-success shadow-sm d-flex justify-content-between align-items-center">
+            <div>
+                <h6 class="fw-bold text-navy mb-0 text-uppercase" style="font-size: 11px;">Требуется ваше решение</h6>
+                <p class="small text-muted mb-0" style="font-size: 10px;">Пожалуйста, рассмотрите данные проекта и примите решение.</p>
+            </div>
+            <div class="d-flex gap-2">
+                <form method="post" action="{% url 'project_transition' project.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="REVISION">
+                    <button type="submit" class="btn btn-xs btn-outline-warning fw-bold text-uppercase">На доработку</button>
+                </form>
+                <form method="post" action="{% url 'project_transition' project.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="REJECT">
+                    <button type="submit" class="btn btn-xs btn-outline-danger fw-bold text-uppercase">Отклонить</button>
+                </form>
+                <form method="post" action="{% url 'project_transition' project.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="APPROVE">
+                    <button type="submit" class="btn btn-xs btn-success fw-bold text-uppercase">Утвердить проект</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- VISUAL WORKFLOW TIMELINE -->
+        <div class="sk-card p-4 mb-4 bg-white shadow-sm border-0">
+            <h6 class="text-uppercase small fw-bold text-muted mb-4" style="font-size: 10px;">Маршрут согласования (Workflow Timeline)</h6>
+            <div class="d-flex justify-content-between position-relative">
+                <div class="workflow-line"></div>
+                
+                <div class="workflow-step-visual active">
+                    <div class="wf-circle"><i class="bi bi-pencil-fill"></i></div>
+                    <div class="wf-label">Инициация</div>
+                </div>
+                
+                <div class="workflow-step-visual {% if project.status != 'DRAFT' %}active{% endif %}">
+                    <div class="wf-circle"><i class="bi bi-briefcase"></i></div>
+                    <div class="wf-label">Департамент</div>
+                </div>
+                
+                <div class="workflow-step-visual {% if project.status == 'APPROVED' %}active{% endif %}">
+                    <div class="wf-circle"><i class="bi bi-bank"></i></div>
+                    <div class="wf-label">Финансы</div>
+                </div>
+                
+                <div class="workflow-step-visual {% if project.status == 'APPROVED' %}active{% endif %}">
+                    <div class="wf-circle"><i class="bi bi-shield-check"></i></div>
+                    <div class="wf-label">Риски</div>
+                </div>
+                
+                <div class="workflow-step-visual {% if project.status == 'APPROVED' %}active{% endif %}">
+                    <div class="wf-circle"><i class="bi bi-award"></i></div>
+                    <div class="wf-label">CEO Approval</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sk-card shadow-sm border-0 bg-white">
+            <nav class="nav nav-enterprise-tabs border-bottom">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#passport">Паспорт</button>
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#budget">Бюджетирование</button>
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#workflow">Лист согласования</button>
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#audit">Аудит</button>
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#governance">Управление</button>
+            </nav>
+
+            <div class="tab-content p-4">
+                <!-- PASSPORT TAB -->
+                <div class="tab-pane fade show active" id="passport">
+                    <h6 class="fw-bold text-navy text-uppercase mb-4" style="font-size: 11px;">Метаданные проекта</h6>
+                    <table class="table table-sm enterprise-table-kv mb-0">
+                        <tr><td class="kv-label">Наименование</td><td class="fw-bold">{{ project.title }}</td></tr>
+                        <tr><td class="kv-label">Компания</td><td>{{ project.company.name }}</td></tr>
+                        <tr><td class="kv-label">Куратор</td><td>{{ project.created_by.get_full_name|default:project.created_by.email }}</td></tr>
+                        <tr><td class="kv-label">Тип проекта</td><td><span class="badge bg-light text-dark border">{{ project.get_project_type_display }}</span></td></tr>
+                        <tr><td class="kv-label">Бюджет (Итого)</td><td class="fw-bold text-success">{{ project.total_budget|intcomma }} {{ project.currency }}</td></tr>
+                    </table>
+                </div>
+
+                <!-- BUDGET TAB -->
+                <div class="tab-pane fade" id="budget">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <h6 class="fw-bold text-navy text-uppercase m-0" style="font-size: 11px;">Финансовый план (KZT)</h6>
+                        {% if project.status == 'DRAFT' %}
+                        <button class="btn btn-xs btn-primary text-uppercase fw-bold" data-bs-toggle="modal" data-bs-target="#addBudgetItemModal">+ СТАТЬЯ ТРУ</button>
+                        {% endif %}
+                    </div>
+                    <div class="sk-table-container">
+                        <table class="sk-table">
+                            <thead>
+                                <tr>
+                                    <th class="sticky-col">Код ТРУ / Статья</th>
+                                    <th>Итого</th>
+                                    <th>Янв</th><th>Фев</th><th>Мар</th><th>Апр</th><th>Май</th><th>Июн</th>
+                                    <th>Июл</th><th>Авг</th><th>Сен</th><th>Окт</th><th>Ноя</th><th>Дек</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in budget_items %}
+                                <tr>
+                                    <td class="sticky-col">{{ item.tru_code }}</td>
+                                    <td class="fw-bold text-success">{{ item.total_amount|intcomma }}</td>
+                                    {% for val in item.monthly_data %}
+                                    <td class="sk-editable budget-cell" data-item-id="{{ item.id }}" data-month="{{ forloop.counter }}" onblur="saveBudget(this)">
+                                        {{ val|intcomma|default:"0" }}
+                                    </td>
+                                    {% endfor %}
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- WORKFLOW TAB -->
+                <div class="tab-pane fade" id="workflow">
+                    <h6 class="fw-bold text-navy text-uppercase mb-4" style="font-size: 11px;">История и этапы согласования</h6>
+                    <div class="sk-table-container">
+                        <table class="sk-table align-middle">
+                            <thead><tr><th style="width: 50px;">#</th><th>Этап / Роль</th><th>Статус</th><th>Исполнитель</th></tr></thead>
+                            <tbody>
+                                {% for assignment in workflow_assignments %}
+                                <tr>
+                                    <td>{{ assignment.step.order }}</td>
+                                    <td class="fw-bold text-navy">{{ assignment.step.name }}</td>
+                                    <td>
+                                        <span class="badge {% if assignment.status == 'COMPLETED' %}bg-success{% elif assignment.status == 'IN_PROGRESS' %}bg-warning text-dark{% else %}bg-light text-muted{% endif %} px-3">
+                                            {{ assignment.get_status_display }}
+                                        </span>
+                                    </td>
+                                    <td>{{ assignment.assignee.get_full_name|default:assignment.assignee.email }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- AUDIT TAB -->
+                <div class="tab-pane fade" id="audit">
+                    <h6 class="fw-bold text-navy text-uppercase mb-4" style="font-size: 11px;">Журнал событий и аудит правок</h6>
+                    <div class="sk-table-container">
+                        <table class="sk-table small">
+                            <thead class="bg-light">
+                                <tr><th>Дата и время</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for log in activity_logs %}
+                                <tr>
+                                    <td class="text-muted">{{ log.created_at|date:"d.m.Y H:i" }}</td>
+                                    <td class="fw-bold">{{ log.user.email }}</td>
+                                    <td>{{ log.action }}</td>
+                                    <td class="text-muted">{{ log.project.unique_code }}</td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="4" class="text-center py-4">История пуста</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- GOVERNANCE TAB -->
+                <div class="tab-pane fade" id="governance">
+                    <div class="row g-4">
+                        <div class="col-md-7">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-navy text-uppercase m-0" style="font-size: 10px;">Управление рисками</h6>
+                                <button class="btn btn-xs btn-outline-danger fw-bold" data-bs-toggle="modal" data-bs-target="#addRiskModal" style="padding: 2px 8px; font-size: 9px;">
+                                    + ДОБАВИТЬ РИСК
+                                </button>
+                            </div>
+                            <div class="sk-table-container">
+                                <table class="sk-table" style="font-size: 11px;">
+                                    <thead class="bg-navy text-white">
+                                        <tr><th style="color: white; padding: 8px;">Наименование</th><th style="padding: 8px;">Уровень</th><th style="padding: 8px;">План митигации</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for risk in project_risks %}
+                                        <tr>
+                                            <td class="fw-bold">{{ risk.title }}</td>
+                                            <td>
+                                                <span class="badge {% if risk.impact == 'HIGH' or risk.impact == 'CRITICAL' %}bg-danger{% else %}bg-warning text-dark{% endif %} px-2" style="font-size: 9px;">
+                                                    {{ risk.get_impact_display }}
+                                                </span>
+                                            </td>
+                                            <td class="text-muted" style="font-size: 10px;">{{ risk.mitigation_plan|truncatewords:8 }}</td>
+                                        </tr>
+                                        {% empty %}
+                                        <tr><td colspan="3" class="text-center py-3 text-muted">Реестр рисков пуст</td></tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-navy text-uppercase m-0" style="font-size: 10px;">KPI и Результаты</h6>
+                                <button class="btn btn-xs btn-outline-success fw-bold" data-bs-toggle="modal" data-bs-target="#addKPIModal" style="padding: 2px 8px; font-size: 9px;">
+                                    + ДОБАВИТЬ KPI
+                                </button>
+                            </div>
+                            <div class="sk-card p-3 bg-light bg-opacity-50 border-0 shadow-none">
+                                {% for kpi in kpis %}
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between small fw-bold mb-1">
+                                        <span class="text-navy text-uppercase" style="font-size: 9px;">{{ kpi.title }}</span>
+                                        <span class="text-success" style="font-size: 10px;">{{ kpi.target_value }} {{ kpi.unit }}</span>
+                                    </div>
+                                    <div class="progress" style="height: 6px; background-color: #e9ecef;">
+                                        <div class="progress-bar bg-success" style="width: 70%;"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between mt-1" style="font-size: 8px;">
+                                        <span class="text-muted">Текущее: {{ kpi.current_value|default:"0" }}</span>
+                                        <span class="fw-bold text-navy">70% достигнуто</span>
+                                    </div>
+                                </div>
+                                {% empty %}
+                                <div class="text-center py-4 text-muted small">Показатели не установлены</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT SIDEBAR: CHAT -->
+    <div class="col-md-3 transition-all" id="rightSidebar">
+        <div class="sk-card d-flex flex-column shadow-sm" style="height: calc(100vh - 120px);" id="chatCard">
+            <div class="p-3 border-bottom bg-navy text-white d-flex justify-content-between align-items-center" id="chatHeader">
+                <h6 class="text-uppercase small fw-bold m-0 chat-title-text" style="font-size: 10px;"><i class="bi bi-chat-left-dots me-2"></i> Чат проекта</h6>
+                <button class="btn btn-xs text-white p-0 border-0 ms-auto" onclick="toggleChat()" title="Свернуть/Развернуть">
+                    <i class="bi bi-chevron-double-right" id="chatToggleIcon"></i>
+                </button>
+            </div>
+            <div id="chatBody" class="d-flex flex-column flex-grow-1 overflow-hidden">
+                <div class="p-3 overflow-auto flex-grow-1" id="activityFeed">
+                    {% for comment in comments %}
+                    <div class="activity-item mb-3">
+                        <div class="small fw-bold text-navy" style="font-size: 10px;">{{ comment.user.get_full_name|default:comment.user.email }}</div>
+                        <div class="small p-2 bg-light rounded mt-1 shadow-none border" style="font-size: 11px;">{{ comment.text }}</div>
+                        <div class="text-muted text-end" style="font-size: 9px;">{{ comment.created_at|date:"H:i" }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="p-3 border-top bg-white">
+                    <div class="input-group shadow-none border rounded overflow-hidden">
+                        <input type="text" id="commentInput" class="form-control border-0 bg-white" style="font-size: 11px;" placeholder="Написать..." onkeypress="if(event.key === 'Enter') sendComment()">
+                        <button class="btn btn-link border-0 p-2" onclick="sendComment()">
+                            <i class="bi bi-send text-primary"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+/* TRANSITIONS & RESPONSIVENESS */
+.transition-all { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+.btn-xs { padding: 4px 10px; font-size: 10px; border-radius: 4px; }
+
+/* CHAT COLLAPSE STATE */
+#projectWorkspace.chat-collapsed #rightSidebar { width: 45px; flex: 0 0 45px; }
+#projectWorkspace.chat-collapsed #mainContent { width: calc(100% - 16.666% - 45px); flex: 0 0 calc(100% - 16.666% - 45px); max-width: none; }
+#projectWorkspace.chat-collapsed #chatBody, #projectWorkspace.chat-collapsed .chat-title-text { display: none !important; }
+#projectWorkspace.chat-collapsed #chatCard { height: auto !important; border-radius: 8px; }
+#projectWorkspace.chat-collapsed #chatHeader { padding: 15px 5px !important; justify-content: center !important; }
+#projectWorkspace.chat-collapsed #chatHeader button { margin: 0 !important; }
+
+/* ENTERPRISE WORKFLOW STYLING */
+.workflow-line { position: absolute; top: 18px; left: 40px; right: 40px; height: 2px; background: #e9ecef; z-index: 1; }
+.workflow-step-visual { position: relative; z-index: 2; text-align: center; width: 60px; }
+.wf-circle { width: 36px; height: 36px; background: white; border: 2px solid #dee2e6; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; color: #adb5bd; font-size: 14px; transition: all 0.3s; }
+.workflow-step-visual.active .wf-circle { border-color: var(--sk-gold); background: var(--sk-navy); color: white; box-shadow: 0 0 0 4px rgba(197, 160, 89, 0.1); }
+.wf-label { font-size: 8px; font-weight: 800; text-transform: uppercase; color: #adb5bd; letter-spacing: 0.5px; }
+.workflow-step-visual.active .wf-label { color: var(--sk-navy); }
+
+.nav-enterprise-tabs .nav-link { border: none; color: #6c757d !important; font-weight: 700; padding: 12px 20px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.nav-enterprise-tabs .nav-link.active { color: var(--sk-navy) !important; border-bottom: 2px solid var(--sk-gold); background: transparent; }
+.enterprise-table-kv td { padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 11px; }
+.kv-label { width: 35%; color: #888; font-weight: 500; }
+.text-navy { color: var(--sk-navy) !important; }
+.bg-navy { background-color: var(--sk-navy) !important; }
+</style>
+
+{% include "initiatives/modals.html" %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleChat() {
+    const workspace = document.getElementById('projectWorkspace');
+    const icon = document.getElementById('chatToggleIcon');
+    workspace.classList.toggle('chat-collapsed');
+    
+    if (workspace.classList.contains('chat-collapsed')) {
+        icon.classList.replace('bi-chevron-double-right', 'bi-chevron-double-left');
+    } else {
+        icon.classList.replace('bi-chevron-double-left', 'bi-chevron-double-right');
+    }
+}
+
+function sendComment() {
+    const input = document.getElementById('commentInput');
+    const text = input.value.trim();
+    if (!text) return;
+    const projectId = "{{ project.pk }}";
+    fetch(`/project/${projectId}/comment/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: `text=${encodeURIComponent(text)}`
+    }).then(r => r.json()).then(data => { if (data.status === 'success') location.reload(); });
+}
+
+function saveBudget(cell) {
+    const itemId = cell.dataset.itemId;
+    const month = cell.dataset.month;
+    const amount = cell.innerText.replace(/,/g, '').trim();
+    fetch(`/budget/item/cell-update/${itemId}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRFToken': '{{ csrf_token }}' },
+        body: `month=${month}&amount=${amount}`
+    }).then(r => r.json());
+}
+</script>
+{% endblock %}

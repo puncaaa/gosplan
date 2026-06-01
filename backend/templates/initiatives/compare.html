@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load humanize %}
+
+{% block header_title %}АО «САМРУК-ҚАЗЫНА» | Сравнительный анализ проектов{% endblock %}
+
+{% block content %}
+<div class="sk-card shadow-lg border-0 overflow-hidden" style="height: calc(100vh - 140px); display: flex; flex-direction: column;">
+    <div class="p-4 border-bottom bg-light bg-opacity-50 d-flex justify-content-between align-items-center">
+        <h5 class="fw-bold text-uppercase mb-0 sk-link-bright">Сравнительная матрица инвестиционных инициатив</h5>
+        <div class="small text-muted">Сравнение: {{ projects|length }} объектов</div>
+    </div>
+    
+    <div class="flex-grow-1 overflow-auto">
+        <table class="table table-bordered mb-0" style="border-collapse: separate; border-spacing: 0;">
+            <thead class="sticky-top bg-white" style="z-index: 100;">
+                <tr style="border-bottom: 2px solid var(--sk-border);">
+                    <th class="p-4 bg-light bg-opacity-50" style="min-width: 280px; position: sticky; left: 0; z-index: 110;">КРИТЕРИИ СРАВНЕНИЯ</th>
+                    {% for project in projects %}
+                    <th class="p-4 text-center" style="min-width: 350px;">
+                        <div class="text-primary small mb-1 fw-bold">{{ project.unique_code }}</div>
+                        <div class="h6 fw-bold mb-0">{{ project.title }}</div>
+                    </th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                <!-- BLOCK 1: STRATEGY -->
+                <tr class="bg-navy bg-opacity-10"><td colspan="{{ projects|length|add:1 }}" class="p-2 ps-4 fw-bold small text-navy">1. СТРАТЕГИЧЕСКОЕ ПОЗИЦИОНИРОВАНИЕ</td></tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Компания (ДЗО)</td>
+                    {% for p in projects %}<td class="text-center">{{ p.company.name }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Приоритет</td>
+                    {% for p in projects %}
+                    <td class="text-center">
+                        <span class="badge {% if p.priority == 'HIGH' %}bg-danger{% else %}bg-warning text-dark{% endif %} bg-opacity-10 text-dark border">
+                            {{ p.get_priority_display }}
+                        </span>
+                    </td>
+                    {% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Основание / НПА</td>
+                    {% for p in projects %}<td class="text-center">{{ p.legal_basis|default:"—" }}</td>{% endfor %}
+                </tr>
+
+                <!-- BLOCK 2: FINANCIAL BI METRICS -->
+                <tr class="bg-success bg-opacity-10"><td colspan="{{ projects|length|add:1 }}" class="p-2 ps-4 fw-bold small text-success">2. ЭКОНОМИЧЕСКАЯ ЭФФЕКТИВНОСТЬ (BI)</td></tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Бюджет (Итого, KZT)</td>
+                    {% for p in projects %}<td class="text-center fw-bold text-success fs-5">{{ p.total_budget|intcomma }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">CAPEX / OPEX</td>
+                    {% for p in projects %}<td class="text-center">{{ p.capex_amount|intcomma }} / {{ p.opex_amount|intcomma }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">NPV (Чистый доход)</td>
+                    {% for p in projects %}<td class="text-center fw-bold text-primary">{{ p.npv_value|default:"0"|intcomma }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">IRR (%)</td>
+                    {% for p in projects %}<td class="text-center fw-bold text-primary">{{ p.irr_percent|default:"0" }}%</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Окупаемость</td>
+                    {% for p in projects %}<td class="text-center">{{ p.payback_period|default:"—" }} мес.</td>{% endfor %}
+                </tr>
+
+                <!-- BLOCK 3: IT & INFRASTRUCTURE -->
+                <tr class="bg-info bg-opacity-10"><td colspan="{{ projects|length|add:1 }}" class="p-2 ps-4 fw-bold small text-info">3. ИТ-АРХИТЕКТУРА И ТЕХНОЛОГИИ</td></tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Инфраструктура</td>
+                    {% for p in projects %}<td class="text-center">{{ p.get_infrastructure_type_display }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Стек технологий</td>
+                    {% for p in projects %}<td class="text-center small">{{ p.tech_stack|default:"—"|truncatechars:100 }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Уровень безопасности</td>
+                    {% for p in projects %}<td class="text-center">{{ p.get_security_level_display }}</td>{% endfor %}
+                </tr>
+
+                <!-- BLOCK 4: COMPLIANCE & STATUS -->
+                <tr class="bg-warning bg-opacity-10"><td colspan="{{ projects|length|add:1 }}" class="p-2 ps-4 fw-bold small text-dark">4. КОМПЛАЕНС И РЕАЛИЗАЦИЯ</td></tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Местное содержание</td>
+                    {% for p in projects %}<td class="text-center fw-bold">{{ p.local_content_percent }}%</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Статус</td>
+                    {% for p in projects %}
+                    <td class="text-center">
+                        <span class="badge {% if p.status == 'APPROVED' %}bg-success{% elif p.status == 'REJECTED' %}bg-danger{% else %}bg-secondary{% endif %} px-3 py-2">
+                            {{ p.get_status_display }}
+                        </span>
+                    </td>
+                    {% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Срок реализации</td>
+                    {% for p in projects %}<td class="text-center text-muted small">{{ p.start_date|date:"d.m.Y" }} — {{ p.end_date|date:"d.m.Y" }}</td>{% endfor %}
+                </tr>
+                <tr>
+                    <td class="bg-light fw-bold ps-4" style="position: sticky; left: 0;">Исполнение (Факт)</td>
+                    {% for p in projects %}
+                    <td class="text-center">
+                        <div class="d-flex align-items-center justify-content-center gap-2">
+                            <div class="progress w-50" style="height: 6px;">
+                                <div class="progress-bar bg-success" style="width: 45%;"></div>
+                            </div>
+                            <span class="small fw-bold">45%</span>
+                        </div>
+                    </td>
+                    {% endfor %}
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<style>
+    .table td, .table th {
+        vertical-align: middle;
+        border-color: var(--sk-border) !important;
+    }
+    .bg-navy { background-color: var(--sk-navy); }
+</style>
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block header_title %}План-Факт Анализ: {{ project.unique_code }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-white">{{ project.title }}</h2>
+        <a href="{% url 'project_detail' project.pk %}" class="btn btn-outline-secondary">Вернуться в проект</a>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <div class="col-lg-8">
+            <div class="card bg-dark border-0 p-4 h-100">
+                <h5 class="fw-bold text-white mb-4">Сравнение План vs Факт</h5>
+                <canvas id="planFactChart" style="max-height: 300px;"></canvas>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="card bg-dark border-0 p-4 h-100">
+                <div class="small text-secondary text-uppercase mb-1">План (Лимит)</div>
+                <div class="h3 fw-bold text-white mb-3">{{ total_planned|floatformat:0 }} KZT</div>
+                
+                <div class="small text-secondary text-uppercase mb-1">Исполнено (Факт)</div>
+                <div class="h3 fw-bold text-info mb-3">{{ total_actual|floatformat:0 }} KZT</div>
+                
+                <div class="small text-secondary text-uppercase mb-1">Отклонение</div>
+                <div class="h3 fw-bold {% if variance < 0 %}text-danger{% else %}text-warning{% endif %} mb-3">{{ variance|floatformat:0 }} KZT</div>
+                
+                <div class="small text-secondary text-uppercase mb-1">% Исполнения</div>
+                <div class="h3 fw-bold text-primary mb-0">{{ execution_percent|floatformat:1 }}%</div>
+                <div class="progress mt-2" style="height: 4px;">
+                    <div class="progress-bar bg-primary" style="width: {{ execution_percent }}%;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-12">
+            <div class="card bg-dark border-0 shadow-sm">
+                <div class="card-header bg-transparent border-secondary py-3 d-flex justify-content-between">
+                    <h5 class="mb-0 fw-bold">Детализация фактических затрат</h5>
+                    <button class="btn btn-sm btn-success">+ Загрузить Факт (Excel)</button>
+                </div>
+                <div class="card-body">
+                    <table class="table table-dark table-hover mb-0">
+                        <thead>
+                            <tr class="text-secondary small text-uppercase">
+                                <th>Дата</th>
+                                <th>Код ТРУ</th>
+                                <th>Описание</th>
+                                <th class="text-end">Сумма (KZT)</th>
+                                <th>Источник</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for fact in project.facts.all %}
+                            <tr>
+                                <td>{{ fact.transaction_date|date:"d.m.Y" }}</td>
+                                <td>{{ fact.budget_item.tru_code|default:"—" }}</td>
+                                <td>{{ fact.description }}</td>
+                                <td class="text-end fw-bold text-info">{{ fact.amount_actual|floatformat:0 }}</td>
+                                <td class="small text-secondary">{{ fact.source_system }} (ID: {{ fact.external_id }})</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-secondary">
+                                    Данные о фактических затратах не найдены.<br>
+                                    Загрузите выгрузку из ERP для анализа.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const ctx = document.getElementById('planFactChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: {{ chart_labels|safe }},
+                datasets: [
+                    {
+                        label: 'План',
+                        data: {{ chart_planned|safe }},
+                        backgroundColor: '#64748b',
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Факт',
+                        data: {{ chart_actual|safe }},
+                        backgroundColor: '#10b981',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#334155' }, ticks: { color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                },
+                plugins: {
+                    legend: { labels: { color: '#94a3b8' } }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

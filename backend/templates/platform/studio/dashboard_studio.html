@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block header_title %}Конструктор Дашбордов | Studio{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold text-white">Виджеты Дашборда</h2>
+            <p class="text-secondary">Управляйте визуальными элементами отчетности портфеля.</p>
+        </div>
+        <div class="dropdown">
+            <button class="btn btn-primary px-4 fw-bold dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                + Создать Виджет
+            </button>
+            <ul class="dropdown-menu dropdown-menu-dark">
+                <li><h6 class="dropdown-header">Выберите источник данных</h6></li>
+                <li><a class="dropdown-item" href="{% url 'widget_builder' 1 %}">Инвестиционные Проекты</a></li>
+                <li><a class="dropdown-item" href="#">Дочерние организации (ДЗО)</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        {% for widget in widgets %}
+        <div class="col-md-4">
+            <div class="card bg-dark text-white border-0 shadow-sm h-100" style="background: rgba(45, 52, 54, 0.8); border: 1px solid rgba(255,255,255,0.05) !important;">
+                <div class="card-body p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <span class="badge bg-info bg-opacity-10 text-info small text-uppercase mb-2">{{ widget.get_widget_type_display }}</span>
+                            <h5 class="fw-bold mb-0">{{ widget.title }}</h5>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-link text-secondary p-0" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-three-dots-vertical"></i>
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-dark">
+                                <li><a class="dropdown-item" href="#">Редактировать</a></li>
+                                <li><a class="dropdown-item text-danger" href="#">Удалить</a></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <p class="text-secondary small mb-3">Источник: <span class="text-white">{{ widget.datasource.name }}</span></p>
+                    
+                    <!-- Preview Placeholder -->
+                    <div class="rounded-3 bg-black bg-opacity-25 d-flex align-items-center justify-content-center" style="height: 120px; border: 1px dashed rgba(255,255,255,0.1);">
+                        <i class="bi bi-graph-up fs-2 text-secondary opacity-25"></i>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent border-secondary py-3 text-center">
+                    <button class="btn btn-sm btn-outline-secondary w-100">Предпросмотр данных</button>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <i class="bi bi-palette display-1 opacity-25 mb-4 d-block"></i>
+            <h4 class="text-secondary">Нет созданных виджетов.</h4>
+            <p class="text-secondary">Начните с выбора источника данных для создания своего первого отчета.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

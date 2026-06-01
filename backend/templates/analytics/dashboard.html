@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block header_title %}Глубокая Аналитика Портфеля | GOSPLAN{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row g-4 mb-4">
+        <div class="col-md-12">
+            <div class="card bg-dark text-white border-0 shadow-sm p-5 text-center">
+                <i class="bi bi-graph-up-arrow display-1 text-primary mb-4"></i>
+                <h2 class="fw-bold">Расширенная аналитика</h2>
+                <p class="text-secondary lead mx-auto" style="max-width: 700px;">
+                    Этот раздел находится в стадии интеграции с Rule Engine для автоматического прогнозирования рисков и финансового моделирования. 
+                    Используйте основной Дашборд для оперативного мониторинга.
+                </p>
+                <div class="mt-4">
+                    <a href="/" class="btn btn-primary px-4 py-2">Вернуться на Дашборд</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card bg-dark text-white p-4 border-0 shadow-sm opacity-50">
+                <h6 class="text-uppercase small text-secondary">Прогноз выполнения</h6>
+                <div class="display-6 fw-bold">-- %</div>
+                <div class="text-secondary small mt-2">Ожидание данных...</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-dark text-white p-4 border-0 shadow-sm opacity-50">
+                <h6 class="text-uppercase small text-secondary">Эффективность ДЗО</h6>
+                <div class="display-6 fw-bold">-- / 10</div>
+                <div class="text-secondary small mt-2">Идет расчет...</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card bg-dark text-white p-4 border-0 shadow-sm opacity-50">
+                <h6 class="text-uppercase small text-secondary">Уровень цифровизации</h6>
+                <div class="display-6 fw-bold">-- %</div>
+                <div class="text-secondary small mt-2">Сбор метрик...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

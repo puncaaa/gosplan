@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block header_title %}Реестр Рисков Портфеля{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="card bg-dark border-0 shadow-sm">
+        <div class="card-header bg-transparent border-secondary py-3 d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-white">Критические и умеренные риски</h5>
+            <div class="input-group input-group-sm w-25">
+                <span class="input-group-text bg-secondary border-secondary text-white"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control bg-secondary bg-opacity-10 border-secondary text-white" placeholder="Поиск по рискам...">
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small text-uppercase">
+                            <th>Проект</th>
+                            <th>Наименование риска</th>
+                            <th>Вероятность</th>
+                            <th>Влияние</th>
+                            <th>План митигации</th>
+                            <th>Дата выявления</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for risk in risks %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'project_detail' risk.project.pk %}" class="text-primary fw-bold text-decoration-none">
+                                    {{ risk.project.unique_code }}
+                                </a>
+                            </td>
+                            <td><div class="fw-bold text-white">{{ risk.title }}</div></td>
+                            <td>
+                                <span class="badge {% if risk.probability == 'CRITICAL' %}bg-danger{% elif risk.probability == 'HIGH' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ risk.get_probability_display }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="badge {% if risk.impact == 'CRITICAL' %}bg-danger{% elif risk.impact == 'HIGH' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ risk.get_impact_display }}
+                                </span>
+                            </td>
+                            <td><div class="small text-secondary">{{ risk.mitigation_plan|truncatechars:60 }}</div></td>
+                            <td><div class="small text-secondary">{{ risk.created_at|date:"d.m.Y" }}</div></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-secondary">
+                                <i class="bi bi-shield-check fs-1 d-block mb-2 opacity-25"></i>
+                                Активных рисков не зарегистрировано
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
