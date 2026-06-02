@@ -391,10 +391,20 @@ class ProjectFullCreateAPIView(APIView):
                 project.documents.all().delete()
                 project.workflows.all().delete()
             else:
-                company = Company.objects.first()
+                company_val = project_data.get('company')
+                company = None
+                if company_val:
+                    if str(company_val).isdigit():
+                        company = Company.objects.filter(id=company_val).first()
+                    else:
+                        company = Company.objects.filter(name__iexact=company_val).first()
+                        
+                if not company:
+                    company = Company.objects.first()
+                    
                 if not company:
                     company = Company.objects.create(
-                        name="ПК Энерго",
+                        name=company_val if company_val and not str(company_val).isdigit() else "ПК Энерго",
                         short_name="PKE",
                         code="PKE",
                         industry="Energy",
@@ -1610,6 +1620,7 @@ class ProjectDetailAPIView(APIView):
             'unique_code': project.unique_code,
             'title': project.title,
             'status': project.status,
+            'company_name': project.company.name if project.company else None,
             'initiation_year': project.initiation_year,
             'total_budget': project.total_budget,
             'capex_amount': project.capex_amount,
