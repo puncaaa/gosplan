@@ -9,7 +9,15 @@ class NotificationMatrixListAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        matrices = NotificationMatrix.objects.all()
+        # Ensure all combinations exist
+        existing_pairs = set(NotificationMatrix.objects.values_list('event', 'role'))
+        
+        for event, _ in NotificationMatrix.EventType.choices:
+            for role, _ in NotificationMatrix.Role.choices:
+                if (event, role) not in existing_pairs:
+                    NotificationMatrix.objects.create(event=event, role=role)
+                    
+        matrices = NotificationMatrix.objects.all().order_by('event', 'role')
         data = []
         for m in matrices:
             data.append({

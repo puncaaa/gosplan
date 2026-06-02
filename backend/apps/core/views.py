@@ -1417,9 +1417,11 @@ class ProjectListAPIView(APIView):
     
     def get(self, request):
         projects = Project.objects.all().order_by('-created_at')
-        if request.user.company:
+        if request.user.company and request.user.role != 'ADMIN':
             descendants = request.user.company.get_descendants(include_self=True)
-            projects = projects.filter(company__in=descendants)
+            # Users should also see projects they created or are assigned to, even if outside their company hierarchy
+            from django.db.models import Q
+            projects = projects.filter(Q(company__in=descendants) | Q(created_by=request.user) | Q(workflows__assignments__assignee=request.user)).distinct()
             
         if request.user.role == 'INITIATOR':
             from django.db.models import Q
@@ -1708,7 +1710,8 @@ class ProjectDetailAPIView(APIView):
                 'name': d.title or (d.file.name.split('/')[-1] if d.file else "Файл"),
                 'size': size_str,
                 'date': timezone.localtime(d.uploaded_at).strftime('%d.%m.%Y %H:%M'),
-                'user': d.uploaded_by.get_full_name() if d.uploaded_by else 'Система'
+                'user': d.uploaded_by.get_full_name() if d.uploaded_by else 'Система',
+                'url': request.build_absolute_uri(d.file.url) if d.file else None
             })
 
         # Serialize Workflow Steps
