@@ -1627,8 +1627,8 @@ const RiskList = () => {
            </button>
         </div>
         
-        <div className="overflow-hidden rounded-2xl border border-slate-100 shadow-sm mb-10">
-            <table className="enterprise-table text-[10px]">
+        <div className="overflow-x-auto rounded-2xl border border-slate-100 shadow-sm mb-10">
+            <table className="enterprise-table text-[10px] w-full min-w-max">
                <thead className="bg-slate-50 font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">
                   <tr>
                      <th className="w-12 py-5 pl-6 text-center">№</th>

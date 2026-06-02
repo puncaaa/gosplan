@@ -811,7 +811,8 @@ const ProjectDetail: React.FC = () => {
                       name={file.name} 
                       size={file.size} 
                       date={file.date} 
-                      user={file.user} 
+                      user={file.user}
+                      url={file.file || file.url}
                     />
                   ))}
                 </div>
@@ -1065,7 +1066,8 @@ const ProjectDetail: React.FC = () => {
                        name={file.name} 
                        size={file.size} 
                        date={file.date} 
-                       user={file.user} 
+                       user={file.user}
+                       url={file.file || file.url} 
                      />
                    ))
                  ) : (
@@ -1492,22 +1494,32 @@ const RouteStep = ({ name, user, date, status, step, current, done, showActions,
   </div>
 );
 
-const FileItem = ({ name, size, date, user }: any) => (
-  <div className="flex items-center justify-between p-3 border border-slate-50 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer group">
-    <div className="flex items-center gap-3 overflow-hidden">
-      <div className="p-1.5 bg-slate-100 rounded">
-        {name.endsWith('.xlsx') ? <Database className="w-3 h-3 text-emerald-500" /> : <FileText className="w-3 h-3 text-rose-500" />}
+const FileItem = ({ name, size, date, user, url }: any) => {
+  const handleDownload = () => {
+    if (url) {
+      window.open(url, '_blank');
+    } else {
+      alert('Ссылка на файл недоступна');
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between p-3 border border-slate-50 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer group" onClick={handleDownload}>
+      <div className="flex items-center gap-3 overflow-hidden">
+        <div className="p-1.5 bg-slate-100 rounded">
+          {name?.endsWith('.xlsx') || name?.endsWith('.xls') ? <Database className="w-3 h-3 text-emerald-500" /> : <FileText className="w-3 h-3 text-rose-500" />}
+        </div>
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold text-enterprise-navy truncate">{name}</p>
+          <p className="text-[9px] text-slate-400 mt-0.5">{size} КБ • {date} • {user}</p>
+        </div>
       </div>
-      <div className="min-w-0">
-        <p className="text-[10px] font-bold text-enterprise-navy truncate">{name}</p>
-        <p className="text-[9px] text-slate-400 mt-0.5">{size} • {date} • {user}</p>
+      <div className="flex items-center gap-2 ml-4 shrink-0">
+         <Download className="w-3.5 h-3.5 text-blue-500 hover:scale-110 transition-transform" />
+         <Eye className="w-3.5 h-3.5 text-slate-300 hover:scale-110 transition-transform" />
       </div>
     </div>
-    <div className="flex items-center gap-2 ml-4 shrink-0">
-       <Download className="w-3.5 h-3.5 text-blue-500 hover:scale-110 transition-transform" />
-       <Eye className="w-3.5 h-3.5 text-slate-300 hover:scale-110 transition-transform" />
-    </div>
-  </div>
-);
+  );
+};
 
 export default ProjectDetail;
