@@ -1,6 +1,7 @@
 Django>=5.0,<5.1
 daphne
 channels
+channels_redis
 djangorestframework
 djangorestframework-simplejwt
 django-filter
